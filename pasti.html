@@ -24,7 +24,10 @@
         <a href="index.html" class="text-base font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl transition">
           ← Home
         </a>
-        <h1 class="text-2xl font-bold">Pasti</h1>
+        <div>
+          <h1 class="text-2xl font-bold leading-tight">Pasti</h1>
+          <div id="sync-status" class="text-xs font-medium text-slate-500">Modalità locale</div>
+        </div>
       </div>
       <div class="flex items-center gap-3">
         <a href="glucosio.html" class="text-base font-semibold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 px-4 py-2 rounded-xl transition">
@@ -44,7 +47,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-5">
         <div class="text-sm font-medium text-slate-600">Pasti registrati</div>
         <div id="kpi-meals-count" class="num text-3xl font-bold mt-1">0</div>
-        <div class="text-sm text-slate-600 mt-1">In questo browser</div>
+        <div id="kpi-meals-sub" class="text-sm text-slate-600 mt-1">In questo browser</div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 p-5">
         <div class="text-sm font-medium text-slate-600">Delta medio (post − pre)</div>
@@ -55,6 +58,17 @@
         <div class="text-sm font-medium text-slate-600">Cibi salvati</div>
         <div id="kpi-saved-foods" class="num text-3xl font-bold mt-1">0</div>
         <div class="text-sm text-slate-600 mt-1">Nel menu rapido</div>
+      </div>
+    </section>
+
+    <!-- Legenda cromatica Indice Glicemico (IG) -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5">
+      <h2 class="text-base font-bold text-slate-700 mb-3">Scala cromatica Indice Glicemico (IG)</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-sm font-semibold">
+        <div class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white">Verde: &le; 55 (IG Basso)</div>
+        <div class="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-900">Giallo: 56–69 (IG Medio)</div>
+        <div class="px-3.5 py-2 rounded-xl bg-red-600 text-white">Rosso: 70–85 (IG Alto)</div>
+        <div class="px-3.5 py-2 rounded-xl bg-purple-700 text-white">Viola: &gt; 85–100+ (IG Molto Alto)</div>
       </div>
     </section>
 
@@ -142,7 +156,7 @@
           <label class="block text-sm font-bold text-slate-700 mb-1.5">Aggiungi voce al pasto e indice glicemico (IG)</label>
           <div class="grid grid-cols-1 sm:grid-cols-[1fr_110px_auto] gap-2">
             <input type="text" id="input-food-item" placeholder="es. tiramisù porzione piccola" onkeydown="if(event.key==='Enter'){event.preventDefault();addFoodItem();}" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-base" />
-            <input type="number" id="input-food-gi" min="0" max="150" placeholder="IG (es. 55)" onkeydown="if(event.key==='Enter'){event.preventDefault();addFoodItem();}" class="rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
+            <input type="number" id="input-food-gi" min="0" max="200" placeholder="IG (es. 55)" onkeydown="if(event.key==='Enter'){event.preventDefault();addFoodItem();}" class="rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
             <button type="button" onclick="addFoodItem()" class="shrink-0 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm">
               Aggiungi
             </button>
@@ -172,11 +186,19 @@
       try {
         const raw = localStorage.getItem(key);
         return raw ? JSON.parse(raw) : fallback;
-      } catch { return fallback; }
+      } catch {
+        return fallback;
+      }
     }
 
     function saveJSON(key, val) {
       localStorage.setItem(key, JSON.stringify(val));
+      if (key === MEALS_KEY && typeof window.syncPushMeals === 'function') {
+        window.syncPushMeals(val);
+      }
+      if (key === FOODS_KEY && typeof window.syncPushSavedFoods === 'function') {
+        window.syncPushSavedFoods(val);
+      }
     }
 
     function toMgDl(mmol) {
@@ -303,7 +325,9 @@
       draftFoods.forEach((item, idx) => {
         const chip = document.createElement('span');
         chip.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-950 text-sm font-semibold';
-        const giLabel = item.gi !== null ? ` <span class="px-1.5 py-0.5 rounded bg-white/80 text-xs num">IG ${item.gi}</span>` : '';
+        const giLabel = item.gi !== null
+          ? ` <span class="px-1.5 py-0.5 rounded text-xs num ${giBadgeClass(item.gi)}">IG ${item.gi}</span>`
+          : '';
         chip.innerHTML = `${item.name}${giLabel} <button type="button" onclick="removeDraftFood(${idx})" class="text-amber-800 hover:text-red-700 font-bold">×</button>`;
         box.appendChild(chip);
       });
@@ -407,7 +431,7 @@
           <td class="px-5 py-4">
             <div class="flex flex-wrap items-center gap-2 mb-1">
               <span class="text-xs font-bold uppercase tracking-wide text-amber-700">${meal.type}</span>
-              ${avgMealGi !== null ? `<span class="text-xs font-bold px-2 py-0.5 rounded-lg num ${giBadgeClass(avgMealGi)}">IG medio ${avgMealGi}</span>` : ''}
+              ${avgMealGi !== null ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-lg num ${giBadgeClass(avgMealGi)}">${giInfo(avgMealGi).label} · media ${avgMealGi}</span>` : ''}
             </div>
             <ul class="list-disc list-inside font-semibold text-slate-900 space-y-0.5">
               ${items.map(i => `<li>${i.name}${i.gi !== null ? ` <span class="text-xs font-bold px-1.5 py-0.5 rounded num ${giBadgeClass(i.gi)}">IG ${i.gi}</span>` : ''}</li>`).join('')}
@@ -453,7 +477,7 @@
         row.innerHTML = `
           <div>
             <strong>${item.name}</strong>
-            ${item.gi !== null ? `<span class="ml-1.5 text-xs font-bold px-2 py-0.5 rounded num ${giBadgeClass(item.gi)}">IG ${item.gi}</span>` : ''}
+            ${item.gi !== null ? `<span class="ml-1.5 text-xs font-bold px-2 py-0.5 rounded num ${giBadgeClass(item.gi)}">IG ${item.gi} · ${giInfo(item.gi).label}</span>` : ''}
             <span class="text-sm text-slate-600">(${item.count}×${maxP !== null ? ` · picco ${maxP.toFixed(1).replace('.', ',')} mmol/L` : ''})</span>
             <div class="text-sm text-slate-600">${note}</div>
           </div>
@@ -531,6 +555,80 @@
     }
 
     render();
+  </script>
+
+  <!-- Sincronizzazione Firebase -->
+  <script type="module">
+    import { watchAuth, pushModule, subscribeModule } from './js/sync.js';
+
+    const statusEl = document.getElementById('sync-status');
+    const mealsSubEl = document.getElementById('kpi-meals-sub');
+    let unsubMeals = null;
+    let unsubFoods = null;
+    let unsubGlucose = null;
+    let isLoggedIn = false;
+
+    window.syncPushMeals = (meals) => {
+      if (!isLoggedIn) return;
+      pushModule('meals', meals).catch(err => {
+        console.error('Errore sync pasti:', err);
+        if (statusEl) statusEl.textContent = 'Errore sincronizzazione cloud';
+      });
+    };
+
+    window.syncPushSavedFoods = (foods) => {
+      if (!isLoggedIn) return;
+      pushModule('savedFoods', foods).catch(err => {
+        console.error('Errore sync menu cibi:', err);
+      });
+    };
+
+    watchAuth((user) => {
+      unsubMeals?.();
+      unsubFoods?.();
+      unsubGlucose?.();
+
+      if (user) {
+        isLoggedIn = true;
+        if (statusEl) statusEl.textContent = `Sincronizzato (${user.email})`;
+        if (mealsSubEl) mealsSubEl.textContent = 'Cloud + browser';
+
+        unsubMeals = subscribeModule('meals', (cloudMeals) => {
+          if (Array.isArray(cloudMeals)) {
+            localStorage.setItem('mealsTrackData', JSON.stringify(cloudMeals));
+            render();
+          } else {
+            const localMeals = JSON.parse(localStorage.getItem('mealsTrackData') || '[]');
+            if (Array.isArray(localMeals) && localMeals.length > 0) {
+              pushModule('meals', localMeals).catch(() => {});
+            }
+          }
+        });
+
+        unsubFoods = subscribeModule('savedFoods', (cloudFoods) => {
+          if (Array.isArray(cloudFoods)) {
+            localStorage.setItem('mealsSavedFoods', JSON.stringify(cloudFoods));
+            render();
+          } else {
+            const localFoods = JSON.parse(localStorage.getItem('mealsSavedFoods') || '[]');
+            if (Array.isArray(localFoods) && localFoods.length > 0) {
+              pushModule('savedFoods', localFoods).catch(() => {});
+            }
+          }
+        });
+
+        unsubGlucose = subscribeModule('glucose', (cloudGlucose) => {
+          if (Array.isArray(cloudGlucose)) {
+            localStorage.setItem('glucoTrackData', JSON.stringify(cloudGlucose));
+            render();
+          }
+        });
+      } else {
+        isLoggedIn = false;
+        if (statusEl) statusEl.textContent = 'Modalità locale (accedi da Home per il cloud)';
+        if (mealsSubEl) mealsSubEl.textContent = 'In questo browser';
+      }
+    });
   </script>
 </body>
 </html>
