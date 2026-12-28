@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>La Mia Salute — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body {
+      background-color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card-hover {
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-heart-pulse text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-slate-900">La Mia Salute</h1>
+          <p class="text-xs text-slate-500">Diario personale e monitoraggio parametri</p>
+        </div>
+      </div>
+      <div id="current-date" class="text-xs sm:text-sm font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full"></div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 flex-1 w-full">
+    
+    <!-- Intro -->
+    <div class="mb-8">
+      <h2 class="text-2xl font-bold text-slate-900">Panoramica</h2>
+      <p class="text-slate-500 mt-1 text-sm">Seleziona una sezione per registrare nuove misurazioni o consultare lo storico.</p>
+    </div>
+
+    <!-- Moduli Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+
+      <!-- 1. GLUCOSIO (ATTIVO) -->
+      <a href="glucosio.html" class="block bg-white rounded-2xl border border-teal-200 p-5 shadow-sm card-hover relative overflow-hidden">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-11 h-11 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+            <i class="fa-solid fa-droplet text-xl"></i>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-100 text-teal-700">Attivo</span>
+        </div>
+        <h3 class="text-lg font-bold text-slate-900">Glucosio</h3>
+        <p class="text-xs text-slate-500 mt-1 mb-4">Glicemia in mmol/L e mg/dL, fascia cromatica e tempi pre/post-pasto.</p>
+        
+        <!-- Preview ultimo valore letto da localStorage -->
+        <div id="glucose-preview" class="pt-3 border-t border-slate-100 flex items-center justify-between">
+          <span class="text-xs text-slate-400">Nessun dato locale</span>
+          <i class="fa-solid fa-arrow-right text-teal-600 text-sm"></i>
+        </div>
+      </a>
+
+      <!-- 2. PASTI (IN SVILUPPO) -->
+      <div class="bg-white/70 rounded-2xl border border-slate-200 p-5 opacity-80">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i class="fa-solid fa-utensils text-xl"></i>
+          </div>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">In arrivo</span>
+        </div>
+        <h3 class="text-lg font-bold text-slate-700">Pasti &amp; Alimentazione</h3>
+        <p class="text-xs text-slate-500 mt-1 mb-4">Diario dei pasti consumati con controllo incrociato sui picchi glicemici.</p>
+        <div class="pt-3 border-t border-slate-100 text-xs text-slate-400">
+          Collegabile con Glucosio
+        </div>
+      </div>
+
+      <!-- 3. ATTIVITÀ FISICA (IN SVILUPPO) -->
+      <div class="bg-white/70 rounded-2xl border border-slate-200 p-5 opacity-80">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <i class="fa-solid fa-person-walking text-xl"></i>
+          </div>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">In arrivo</span>
+        </div>
+        <h3 class="text-lg font-bold text-slate-700">Attività Fisica</h3>
+        <p class="text-xs text-slate-500 mt-1 mb-4">Camminate, numero di passi, durata, distanza e ritmo medio.</p>
+        <div class="pt-3 border-t border-slate-100 text-xs text-slate-400">
+          Prossimo modulo
+        </div>
+      </div>
+
+      <!-- 4. PRESSIONE ARTERIOSA (IN SVILUPPO) -->
+      <div class="bg-white/70 rounded-2xl border border-slate-200 p-5 opacity-80">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+            <i class="fa-solid fa-stethoscope text-xl"></i>
+          </div>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">In arrivo</span>
+        </div>
+        <h3 class="text-lg font-bold text-slate-700">Pressione Arteriosa</h3>
+        <p class="text-xs text-slate-500 mt-1 mb-4">Sistolica, diastolica, battiti cardiaci (BPM) e media settimanale.</p>
+        <div class="pt-3 border-t border-slate-100 text-xs text-slate-400">
+          Prossimo modulo
+        </div>
+      </div>
+
+      <!-- 5. SONNO (IN SVILUPPO) -->
+      <div class="bg-white/70 rounded-2xl border border-slate-200 p-5 opacity-80">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i class="fa-solid fa-moon text-xl"></i>
+          </div>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">In arrivo</span>
+        </div>
+        <h3 class="text-lg font-bold text-slate-700">Sonno &amp; Riposo</h3>
+        <p class="text-xs text-slate-500 mt-1 mb-4">Orario di addormentamento, risveglio, ore totali e qualità percepita.</p>
+        <div class="pt-3 border-t border-slate-100 text-xs text-slate-400">
+          Prossimo modulo
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-5xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-400">
+    Tutti i dati sono salvati localmente nel browser del dispositivo (<code>localStorage</code>).
+  </footer>
+
+  <script>
+    // Data odierna in formato italiano
+    const dateEl = document.getElementById('current-date');
+    const oggi = new Date();
+    dateEl.textContent = oggi.toLocaleDateString('it-IT', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+
+    // Legge l'ultimo valore di glucosio se presente in localStorage
+    function loadLastGlucose() {
+      const container = document.getElementById('glucose-preview');
+      try {
+        // Cerca nelle chiavi più comuni usate dalla pagina glucosio
+        const possibleKeys = ['glucoTrackData', 'glucoseData', 'glucotrack_entries'];
+        let entries = null;
+
+        for (const key of possibleKeys) {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              entries = parsed;
+              break;
+            }
+          }
+        }
+
+        if (entries) {
+          // Ordina dal più recente se hanno una data
+          const latest = entries[0];
+          const val = parseFloat(latest.value || latest.mmol);
+          if (!isNaN(val)) {
+            const mgdl = Math.round(val * 18.0182);
+            container.innerHTML = `
+              <div>
+                <span class="text-xs text-slate-400 block">Ultimo valore</span>
+                <span class="text-sm font-bold text-slate-800">${val.toFixed(1).replace('.', ',')} mmol/L</span>
+                <span class="text-xs text-slate-500">(${mgdl} mg/dL)</span>
+              </div>
+              <i class="fa-solid fa-arrow-right text-teal-600 text-sm"></i>
+            `;
+          }
+        }
+      } catch (e) {
+        // Fallback silenzioso
+      }
+    }
+
+    loadLastGlucose();
+  </script>
+</body>
+</html>
