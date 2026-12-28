@@ -70,28 +70,22 @@
       </div>
     </a>
 
-    <!-- Pannello Sincronizzazione Cloud (Firebase) -->
+    <!-- Pannello Sincronizzazione Cloud (Google) -->
     <section id="auth-panel" class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold text-slate-900">Sincronizzazione cloud</h2>
-          <p id="auth-status" class="text-sm text-slate-600">Modalità locale (accedi per sincronizzare tra dispositivi).</p>
+          <p id="auth-status" class="text-sm text-slate-600">Modalità locale (accedi con Google per sincronizzare tra dispositivi).</p>
         </div>
-        <button id="btn-logout" type="button" class="hidden px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold hover:bg-slate-50">
-          Esci
-        </button>
+        <div class="flex items-center gap-3">
+          <button id="btn-google-login" type="button" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white font-semibold text-base hover:bg-slate-800 transition">
+            Accedi con Google
+          </button>
+          <button id="btn-logout" type="button" class="hidden px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold hover:bg-slate-50 transition">
+            Esci
+          </button>
+        </div>
       </div>
-
-      <form id="auth-form" class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto_auto] gap-3">
-        <input id="auth-email" type="email" required placeholder="Email" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-base" />
-        <input id="auth-password" type="password" required minlength="6" placeholder="Password" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-base" />
-        <button id="btn-login" type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white font-semibold text-base hover:bg-slate-800">
-          Accedi
-        </button>
-        <button id="btn-register" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-semibold text-base hover:bg-slate-200">
-          Crea account
-        </button>
-      </form>
     </section>
 
     <!-- Prossimi moduli -->
@@ -116,11 +110,10 @@
   </main>
 
   <footer class="max-w-3xl mx-auto px-5 py-6 text-sm text-slate-500 text-center">
-    I dati locali restano nel browser; con l'account si sincronizzano in tempo reale su tutti i tuoi dispositivi.
+    I dati locali restano nel browser; con l'account Google si sincronizzano in tempo reale su tutti i tuoi dispositivi.
   </footer>
 
   <script>
-    // Data odierna in formato italiano
     const oggi = new Date();
     document.getElementById('current-date').textContent = oggi.toLocaleDateString('it-IT', {
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
@@ -150,48 +143,29 @@
       el.innerHTML = `Ultimo pasto: <strong class="text-slate-900">${label}</strong> (${latest.type}) · ${dt} ${latest.time || ''}`;
     }
 
-    // Caricamento immediato da localStorage (cache locale)
     try {
-      const g = JSON.parse(localStorage.getItem('glucoTrackData') || '[]');
-      renderGlucosePreview(g);
+      renderGlucosePreview(JSON.parse(localStorage.getItem('glucoTrackData') || '[]'));
     } catch (_) {}
 
     try {
-      const m = JSON.parse(localStorage.getItem('mealsTrackData') || '[]');
-      renderMealsPreview(m);
+      renderMealsPreview(JSON.parse(localStorage.getItem('mealsTrackData') || '[]'));
     } catch (_) {}
   </script>
 
   <script type="module">
-    import { watchAuth, loginEmail, registerEmail, logout, subscribeModule } from './js/sync.js';
+    import { watchAuth, loginWithGoogle, logout, subscribeModule } from './js/sync.js';
 
-    const form = document.getElementById('auth-form');
-    const statusEl = document.getElementById('auth-status');
+    const googleBtn = document.getElementById('btn-google-login');
     const logoutBtn = document.getElementById('btn-logout');
-    const registerBtn = document.getElementById('btn-register');
+    const statusEl = document.getElementById('auth-status');
     let unsubGlucose = null;
     let unsubMeals = null;
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    googleBtn.addEventListener('click', async () => {
       try {
-        await loginEmail(
-          document.getElementById('auth-email').value.trim(),
-          document.getElementById('auth-password').value
-        );
+        await loginWithGoogle();
       } catch (err) {
-        statusEl.textContent = `Accesso non riuscito: ${err.message}`;
-      }
-    });
-
-    registerBtn.addEventListener('click', async () => {
-      try {
-        await registerEmail(
-          document.getElementById('auth-email').value.trim(),
-          document.getElementById('auth-password').value
-        );
-      } catch (err) {
-        statusEl.textContent = `Registrazione non riuscita: ${err.message}`;
+        statusEl.textContent = `Accesso Google non riuscito: ${err.code || err.message}`;
       }
     });
 
@@ -202,8 +176,8 @@
       unsubMeals?.();
 
       if (user) {
-        statusEl.textContent = `Connesso come ${user.email} — sincronizzazione attiva.`;
-        form.classList.add('hidden');
+        statusEl.textContent = `Connesso con Google (${user.email}) — sincronizzazione attiva.`;
+        googleBtn.classList.add('hidden');
         logoutBtn.classList.remove('hidden');
 
         unsubGlucose = subscribeModule('glucose', (data) => {
@@ -220,8 +194,8 @@
           }
         });
       } else {
-        statusEl.textContent = 'Modalità locale (accedi per sincronizzare tra dispositivi).';
-        form.classList.remove('hidden');
+        statusEl.textContent = 'Modalità locale (accedi con Google per sincronizzare tra dispositivi).';
+        googleBtn.classList.remove('hidden');
         logoutBtn.classList.add('hidden');
       }
     });
