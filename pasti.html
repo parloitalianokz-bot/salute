@@ -199,11 +199,24 @@
       }).filter(x => x.name);
     }
 
+    function giInfo(gi) {
+      if (gi === null || gi === undefined) {
+        return { label: '', cls: 'bg-slate-100 text-slate-600' };
+      }
+      if (gi <= 55) {
+        return { label: 'IG Basso', cls: 'bg-emerald-600 text-white' };
+      }
+      if (gi <= 69) {
+        return { label: 'IG Medio', cls: 'bg-amber-400 text-slate-900' };
+      }
+      if (gi <= 85) {
+        return { label: 'IG Alto', cls: 'bg-red-600 text-white' };
+      }
+      return { label: 'IG Molto Alto', cls: 'bg-purple-700 text-white' };
+    }
+
     function giBadgeClass(gi) {
-      if (gi === null || gi === undefined) return 'bg-slate-100 text-slate-600';
-      if (gi <= 55) return 'bg-emerald-100 text-emerald-900';
-      if (gi <= 69) return 'bg-amber-100 text-amber-900';
-      return 'bg-red-100 text-red-900';
+      return giInfo(gi).cls;
     }
 
     function getMealFoods(meal) {
