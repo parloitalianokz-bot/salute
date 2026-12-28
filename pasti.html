@@ -94,7 +94,7 @@
               <th class="px-5 py-3.5 font-bold">Pasto, voci e IG</th>
               <th class="px-5 py-3.5 font-bold">Pre / Post</th>
               <th class="px-5 py-3.5 font-bold">Valutazione</th>
-              <th class="px-5 py-3.5 font-bold text-right">Elimina</th>
+              <th class="px-5 py-3.5 font-bold text-right">Azioni</th>
             </tr>
           </thead>
           <tbody id="meals-table" class="divide-y divide-slate-200"></tbody>
@@ -104,11 +104,11 @@
 
   </main>
 
-  <!-- Modale inserimento pasto -->
+  <!-- Modale inserimento / modifica pasto -->
   <div id="modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
       <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
-        <h3 class="text-xl font-bold">Nuovo pasto</h3>
+        <h3 id="modal-title" class="text-xl font-bold">Nuovo pasto</h3>
         <button onclick="closeModal()" class="text-slate-500 hover:text-slate-900 text-2xl leading-none px-2">×</button>
       </div>
 
@@ -137,23 +137,18 @@
 
         <div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <label class="block text-sm font-bold text-slate-700">Menu cibi salvati</label>
+            <label class="block text-sm font-bold text-slate-700">Menu cibi salvati (aggiunta rapida)</label>
             <button type="button" onclick="deleteSelectedFood()" class="text-xs font-semibold text-red-700 hover:underline">
-              Rimuovi dal menu
+              Rimuovi ultimo
             </button>
           </div>
-          <div class="flex gap-2">
-            <select id="saved-food-select" class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-base bg-white">
-              <option value="">— Scegli da menu —</option>
-            </select>
-            <button type="button" onclick="addFoodFromSelect()" class="shrink-0 px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 font-semibold text-sm">
-              + Dal menu
-            </button>
-          </div>
+          <select id="saved-food-select" onchange="addFoodFromSelect()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base bg-white">
+            <option value="">— Seleziona un cibo per aggiungerlo al pasto —</option>
+          </select>
         </div>
 
         <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1.5">Aggiungi voce al pasto e indice glicemico (IG)</label>
+          <label class="block text-sm font-bold text-slate-700 mb-1.5">Aggiungi nuova voce e indice glicemico (IG)</label>
           <div class="grid grid-cols-1 sm:grid-cols-[1fr_110px_auto] gap-2">
             <input type="text" id="input-food-item" placeholder="es. tiramisù porzione piccola" onkeydown="if(event.key==='Enter'){event.preventDefault();addFoodItem();}" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-base" />
             <input type="number" id="input-food-gi" min="0" max="200" placeholder="IG (es. 55)" onkeydown="if(event.key==='Enter'){event.preventDefault();addFoodItem();}" class="rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
@@ -170,7 +165,7 @@
 
         <div class="flex justify-end gap-3 pt-2">
           <button type="button" onclick="closeModal()" class="px-5 py-2.5 text-base font-semibold text-slate-700 hover:bg-slate-100 rounded-xl">Annulla</button>
-          <button type="submit" class="px-6 py-2.5 text-base font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl">Salva pasto</button>
+          <button id="submit-btn" type="submit" class="px-6 py-2.5 text-base font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl">Salva pasto</button>
         </div>
       </form>
     </div>
@@ -181,6 +176,7 @@
     const FOODS_KEY = 'mealsSavedFoods';
     const GLUCOSE_KEY = 'glucoTrackData';
     let draftFoods = [];
+    let editingMealId = null;
 
     function loadJSON(key, fallback) {
       try {
@@ -305,7 +301,7 @@
     function renderSavedFoodsMenu() {
       const foods = normalizeFoodsList(loadJSON(FOODS_KEY, []));
       const sel = document.getElementById('saved-food-select');
-      sel.innerHTML = '<option value="">— Scegli da menu —</option>';
+      sel.innerHTML = '<option value="">— Seleziona un cibo per aggiungerlo al pasto —</option>';
       foods.forEach((f, idx) => {
         const opt = document.createElement('option');
         opt.value = String(idx);
@@ -319,7 +315,7 @@
       const box = document.getElementById('selected-foods-list');
       box.innerHTML = '';
       if (!draftFoods.length) {
-        box.innerHTML = '<span class="text-sm text-slate-500">Nessuna voce aggiunta (es. tiramisù porzione piccola · IG 55, zuppa di ceci · IG 35, caffè moka · IG 0).</span>';
+        box.innerHTML = '<span class="text-sm text-slate-500">Nessuna voce aggiunta.</span>';
         return;
       }
       draftFoods.forEach((item, idx) => {
@@ -358,6 +354,7 @@
       nameInput.focus();
     }
 
+    // Aggiunta immediata al cambio del menu a tendina
     function addFoodFromSelect() {
       const sel = document.getElementById('saved-food-select');
       if (sel.value === '') return;
@@ -374,10 +371,11 @@
     }
 
     function deleteSelectedFood() {
-      const sel = document.getElementById('saved-food-select');
-      if (sel.value === '') return;
       const foods = normalizeFoodsList(loadJSON(FOODS_KEY, []));
-      foods.splice(Number(sel.value), 1);
+      if (!foods.length) return;
+      const removed = foods[foods.length - 1];
+      if (!confirm(`Rimuovere "${removed.name}" dal menu salvato?`)) return;
+      foods.pop();
       saveJSON(FOODS_KEY, foods);
       renderSavedFoodsMenu();
     }
@@ -444,7 +442,8 @@
           <td class="px-5 py-4 whitespace-nowrap">
             <span class="px-3 py-1 rounded-xl text-sm font-bold ${match.verdict.cls}">${match.verdict.label}</span>
           </td>
-          <td class="px-5 py-4 text-right">
+          <td class="px-5 py-4 text-right whitespace-nowrap space-x-2">
+            <button onclick="editMeal('${meal.id}')" class="text-teal-700 hover:text-teal-900 font-semibold px-2 py-1">Modifica</button>
             <button onclick="deleteMeal('${meal.id}')" class="text-slate-500 hover:text-red-700 font-semibold px-2 py-1">Elimina</button>
           </td>
         `;
@@ -488,9 +487,13 @@
     }
 
     function openModal() {
+      editingMealId = null;
+      document.getElementById('modal-title').textContent = 'Nuovo pasto';
+      document.getElementById('submit-btn').textContent = 'Salva pasto';
       const now = new Date();
       document.getElementById('input-date').value = now.toISOString().split('T')[0];
       document.getElementById('input-time').value = now.toTimeString().slice(0, 5);
+      document.getElementById('input-type').value = 'Colazione';
       draftFoods = [];
       document.getElementById('input-food-item').value = '';
       document.getElementById('input-food-gi').value = '';
@@ -502,7 +505,27 @@
       document.getElementById('input-food-item').focus();
     }
 
+    function editMeal(id) {
+      const meal = loadJSON(MEALS_KEY, []).find(m => m.id === id);
+      if (!meal) return;
+      editingMealId = id;
+      document.getElementById('modal-title').textContent = 'Modifica pasto';
+      document.getElementById('submit-btn').textContent = 'Aggiorna pasto';
+      document.getElementById('input-date').value = meal.date;
+      document.getElementById('input-time').value = meal.time;
+      document.getElementById('input-type').value = meal.type;
+      draftFoods = getMealFoods(meal).map(f => ({ ...f }));
+      document.getElementById('input-food-item').value = '';
+      document.getElementById('input-food-gi').value = '';
+      document.getElementById('saved-food-select').value = '';
+      document.getElementById('save-food-check').checked = true;
+      renderDraftFoods();
+      document.getElementById('modal').classList.remove('hidden');
+      document.getElementById('modal').classList.add('flex');
+    }
+
     function closeModal() {
+      editingMealId = null;
       document.getElementById('modal').classList.add('hidden');
       document.getElementById('modal').classList.remove('flex');
     }
@@ -520,14 +543,20 @@
 
       const foodsCopy = draftFoods.map(f => ({ ...f }));
       const meals = loadJSON(MEALS_KEY, []);
-      meals.push({
-        id: 'meal-' + Date.now(),
+      const payload = {
         date: document.getElementById('input-date').value,
         time: document.getElementById('input-time').value,
         type: document.getElementById('input-type').value,
         foods: foodsCopy,
         food: foodsCopy.map(f => f.name).join(', ')
-      });
+      };
+
+      if (editingMealId) {
+        const idx = meals.findIndex(m => m.id === editingMealId);
+        if (idx >= 0) meals[idx] = { ...meals[idx], ...payload };
+      } else {
+        meals.push({ id: 'meal-' + Date.now(), ...payload });
+      }
       saveJSON(MEALS_KEY, meals);
 
       if (document.getElementById('save-food-check').checked) {
