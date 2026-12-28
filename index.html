@@ -46,7 +46,7 @@
       </div>
 
       <div id="glucose-preview" class="mt-5 pt-4 border-t border-slate-200 text-base text-slate-600">
-        Ultimo valore: nessun dato salvato nel browser.
+        Ultimo valore: nessun dato salvato.
       </div>
     </a>
 
@@ -58,7 +58,7 @@
             Attivo
           </span>
           <h2 class="text-2xl font-bold text-slate-900 pt-1">Pasti</h2>
-          <p class="text-base text-slate-600">Menu cibi salvati e controllo incrociato con l'impatto sul glucosio.</p>
+          <p class="text-base text-slate-600">Menu cibi salvati, indice glicemico (IG) e controllo incrociato con il glucosio.</p>
         </div>
         <span class="shrink-0 inline-flex items-center justify-center bg-amber-600 text-white font-semibold text-base px-5 py-3 rounded-xl">
           Apri →
@@ -66,9 +66,33 @@
       </div>
 
       <div id="meals-preview" class="mt-5 pt-4 border-t border-slate-200 text-base text-slate-600">
-        Ultimo pasto: nessun dato salvato nel browser.
+        Ultimo pasto: nessun dato salvato.
       </div>
     </a>
+
+    <!-- Pannello Sincronizzazione Cloud (Firebase) -->
+    <section id="auth-panel" class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Sincronizzazione cloud</h2>
+          <p id="auth-status" class="text-sm text-slate-600">Modalità locale (accedi per sincronizzare tra dispositivi).</p>
+        </div>
+        <button id="btn-logout" type="button" class="hidden px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold hover:bg-slate-50">
+          Esci
+        </button>
+      </div>
+
+      <form id="auth-form" class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto_auto] gap-3">
+        <input id="auth-email" type="email" required placeholder="Email" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-base" />
+        <input id="auth-password" type="password" required minlength="6" placeholder="Password" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-base" />
+        <button id="btn-login" type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white font-semibold text-base hover:bg-slate-800">
+          Accedi
+        </button>
+        <button id="btn-register" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-semibold text-base hover:bg-slate-200">
+          Crea account
+        </button>
+      </form>
+    </section>
 
     <!-- Prossimi moduli -->
     <section class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
@@ -92,53 +116,115 @@
   </main>
 
   <footer class="max-w-3xl mx-auto px-5 py-6 text-sm text-slate-500 text-center">
-    I dati restano salvati solo in questo browser (localStorage).
+    I dati locali restano nel browser; con l'account si sincronizzano in tempo reale su tutti i tuoi dispositivi.
   </footer>
 
   <script>
+    // Data odierna in formato italiano
     const oggi = new Date();
     document.getElementById('current-date').textContent = oggi.toLocaleDateString('it-IT', {
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
     });
 
-    (function loadLastGlucose() {
+    function renderGlucosePreview(arr) {
       const el = document.getElementById('glucose-preview');
-      try {
-        const keys = ['glucoTrackData', 'glucoseData', 'glucotrack_entries'];
-        for (const k of keys) {
-          const raw = localStorage.getItem(k);
-          if (!raw) continue;
-          const arr = JSON.parse(raw);
-          if (!Array.isArray(arr) || arr.length === 0) continue;
-          const sorted = [...arr].sort((a, b) => new Date(`${b.date}T${b.time}`) - new Date(`${a.date}T${a.time}`));
-          const latest = sorted[0];
-          const val = parseFloat(latest.mmol ?? latest.value);
-          if (!isNaN(val)) {
-            const mgdl = Math.round(val * 18.0182);
-            const dt = latest.date ? latest.date.split('-').reverse().join('/') : '';
-            el.innerHTML = `Ultimo valore: <strong class="num text-slate-900">${val.toFixed(1).replace('.', ',')} mmol/L</strong> <span class="num">(${mgdl} mg/dL)</span> · ${dt} ${latest.time || ''}`;
-            return;
-          }
-        }
-      } catch (_) {}
-    })();
+      if (!el || !Array.isArray(arr) || arr.length === 0) return;
+      const sorted = [...arr].sort((a, b) => new Date(`${b.date}T${b.time}`) - new Date(`${a.date}T${a.time}`));
+      const latest = sorted[0];
+      const val = parseFloat(latest.mmol ?? latest.value);
+      if (isNaN(val)) return;
+      const mgdl = Math.round(val * 18.0182);
+      const dt = latest.date ? latest.date.split('-').reverse().join('/') : '';
+      el.innerHTML = `Ultimo valore: <strong class="num text-slate-900">${val.toFixed(1).replace('.', ',')} mmol/L</strong> <span class="num">(${mgdl} mg/dL)</span> · ${dt} ${latest.time || ''}`;
+    }
 
-    (function loadLastMeal() {
+    function renderMealsPreview(arr) {
       const el = document.getElementById('meals-preview');
-      if (!el) return;
-      try {
-        const raw = localStorage.getItem('mealsTrackData');
-        if (!raw) return;
-        const arr = JSON.parse(raw);
-        if (!Array.isArray(arr) || arr.length === 0) return;
-        const sorted = [...arr].sort((a, b) => new Date(`${b.date}T${b.time}`) - new Date(`${a.date}T${a.time}`));
-        const latest = sorted[0];
-        const dt = latest.date ? latest.date.split('-').reverse().join('/') : '';
-        el.innerHTML = `Ultimo pasto: <strong class="text-slate-900">${latest.food}</strong> (${latest.type}) · ${dt} ${latest.time || ''}`;
-      } catch (_) {}
-    })();
+      if (!el || !Array.isArray(arr) || arr.length === 0) return;
+      const sorted = [...arr].sort((a, b) => new Date(`${b.date}T${b.time}`) - new Date(`${a.date}T${a.time}`));
+      const latest = sorted[0];
+      const label = Array.isArray(latest.foods) && latest.foods.length
+        ? latest.foods.map(f => typeof f === 'string' ? f : f.name).join(', ')
+        : (latest.food || '');
+      const dt = latest.date ? latest.date.split('-').reverse().join('/') : '';
+      el.innerHTML = `Ultimo pasto: <strong class="text-slate-900">${label}</strong> (${latest.type}) · ${dt} ${latest.time || ''}`;
+    }
 
-    
+    // Caricamento immediato da localStorage (cache locale)
+    try {
+      const g = JSON.parse(localStorage.getItem('glucoTrackData') || '[]');
+      renderGlucosePreview(g);
+    } catch (_) {}
+
+    try {
+      const m = JSON.parse(localStorage.getItem('mealsTrackData') || '[]');
+      renderMealsPreview(m);
+    } catch (_) {}
+  </script>
+
+  <script type="module">
+    import { watchAuth, loginEmail, registerEmail, logout, subscribeModule } from './js/sync.js';
+
+    const form = document.getElementById('auth-form');
+    const statusEl = document.getElementById('auth-status');
+    const logoutBtn = document.getElementById('btn-logout');
+    const registerBtn = document.getElementById('btn-register');
+    let unsubGlucose = null;
+    let unsubMeals = null;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await loginEmail(
+          document.getElementById('auth-email').value.trim(),
+          document.getElementById('auth-password').value
+        );
+      } catch (err) {
+        statusEl.textContent = `Accesso non riuscito: ${err.message}`;
+      }
+    });
+
+    registerBtn.addEventListener('click', async () => {
+      try {
+        await registerEmail(
+          document.getElementById('auth-email').value.trim(),
+          document.getElementById('auth-password').value
+        );
+      } catch (err) {
+        statusEl.textContent = `Registrazione non riuscita: ${err.message}`;
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => logout());
+
+    watchAuth((user) => {
+      unsubGlucose?.();
+      unsubMeals?.();
+
+      if (user) {
+        statusEl.textContent = `Connesso come ${user.email} — sincronizzazione attiva.`;
+        form.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+
+        unsubGlucose = subscribeModule('glucose', (data) => {
+          if (Array.isArray(data)) {
+            localStorage.setItem('glucoTrackData', JSON.stringify(data));
+            renderGlucosePreview(data);
+          }
+        });
+
+        unsubMeals = subscribeModule('meals', (data) => {
+          if (Array.isArray(data)) {
+            localStorage.setItem('mealsTrackData', JSON.stringify(data));
+            renderMealsPreview(data);
+          }
+        });
+      } else {
+        statusEl.textContent = 'Modalità locale (accedi per sincronizzare tra dispositivi).';
+        form.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+      }
+    });
   </script>
 </body>
 </html>
