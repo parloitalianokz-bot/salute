@@ -2,8 +2,8 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import {
   getAuth,
   onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
   signOut
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
@@ -27,17 +27,14 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+const googleProvider = new GoogleAuthProvider();
 
 export function watchAuth(callback) {
   return onAuthStateChanged(auth, callback);
 }
 
-export function loginEmail(email, password) {
-  return signInWithEmailAndPassword(auth, email, password);
-}
-
-export function registerEmail(email, password) {
-  return createUserWithEmailAndPassword(auth, email, password);
+export function loginWithGoogle() {
+  return signInWithPopup(auth, googleProvider);
 }
 
 export function logout() {
