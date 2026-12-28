@@ -74,7 +74,23 @@
 
     <!-- Grafico -->
     <section class="bg-white rounded-2xl border border-slate-200 p-5">
-      <h2 class="text-lg font-bold mb-4">Andamento (mmol/L)</h2>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-lg font-bold">Andamento (mmol/L)</h2>
+        <select id="chart-filter" onchange="render()" class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold bg-white">
+          <option value="all">Tutti i momenti (rif. 3,9–5,5)</option>
+          <option value="fasting">Digiuno / Pre-pasto (rif. 3,9–5,5)</option>
+          <option value="postmeal">Dopo pasto (rif. 3,9–7,8)</option>
+        </select>
+      </div>
+      <div class="text-sm text-slate-600 mb-3 flex flex-wrap gap-4">
+        <span class="inline-flex items-center gap-2">
+          <span class="w-5 border-t-2 border-dashed border-blue-600"></span> Min ottimale: 3,9
+        </span>
+        <span class="inline-flex items-center gap-2">
+          <span id="ref-max-line" class="w-5 border-t-2 border-dashed border-emerald-600"></span>
+          <span id="ref-max-label">Max ottimale: 5,5</span>
+        </span>
+      </div>
       <div class="relative h-72 w-full">
         <canvas id="glucoseChart"></canvas>
       </div>
