@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Glucosio — La Mia Salute</title>
+  <title>La Mia Salute — Home</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     html { font-size: 18px; }
     body {
@@ -19,373 +18,94 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
-    <div class="max-w-4xl mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-4">
-        <a href="index.html" class="text-base font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl transition">
-          ← Home
-        </a>
-        <h1 class="text-2xl font-bold">Glucosio</h1>
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-3xl mx-auto px-5 py-5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">La Mia Salute</h1>
+        <p class="text-base text-slate-600">Diario personale dei parametri</p>
       </div>
-      <div class="flex items-center gap-3">
-        <button onclick="exportCSV()" class="text-base font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 px-4 py-2 rounded-xl transition">
-          CSV
-        </button>
-        <button onclick="openModal()" class="text-base font-semibold text-white bg-teal-600 hover:bg-teal-700 px-5 py-2 rounded-xl transition">
-          + Nuovo valore
-        </button>
-      </div>
+      <div id="current-date" class="text-base font-medium text-slate-700 bg-slate-100 px-4 py-2 rounded-xl"></div>
     </div>
   </header>
 
-  <main class="max-w-4xl mx-auto px-5 py-7 flex-1 w-full space-y-6">
+  <main class="max-w-3xl mx-auto px-5 py-8 flex-1 w-full space-y-6">
 
-    <!-- Legenda semplice -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5">
-      <h2 class="text-base font-bold text-slate-700 mb-3">Colori di riferimento</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 text-sm font-semibold">
-        <div class="px-3.5 py-2 rounded-xl bg-slate-900 text-white">Nero: &lt; 3,0 (ipo grave)</div>
-        <div class="px-3.5 py-2 rounded-xl bg-blue-600 text-white">Blu: 3,0–3,8 (ipoglicemia)</div>
-        <div class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white">Verde: bene</div>
-        <div class="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-900">Giallo: prediabete</div>
-        <div class="px-3.5 py-2 rounded-xl bg-red-600 text-white">Rosso: diabete</div>
-        <div class="px-3.5 py-2 rounded-xl bg-purple-700 text-white">Viola: &ge; 13,9 (iper grave)</div>
+    <!-- Modulo attivo: Glucosio -->
+    <a href="glucosio.html" class="block bg-white rounded-2xl border-2 border-teal-600 p-6 shadow-sm hover:bg-teal-50/40 transition">
+      <div class="flex items-center justify-between gap-4">
+        <div class="space-y-1">
+          <span class="inline-block text-sm font-bold uppercase tracking-wide text-teal-700 bg-teal-100 px-3 py-1 rounded-lg">
+            Attivo
+          </span>
+          <h2 class="text-2xl font-bold text-slate-900 pt-1">Glucosio</h2>
+          <p class="text-base text-slate-600">Glicemia in mmol/L e mg/dL, colori di stato e tempi pre/post-pasto.</p>
+        </div>
+        <span class="shrink-0 inline-flex items-center justify-center bg-teal-600 text-white font-semibold text-base px-5 py-3 rounded-xl">
+          Apri →
+        </span>
       </div>
-    </section>
 
-    <!-- KPI grandi -->
-    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5">
-        <div class="text-sm font-medium text-slate-600">Ultimo valore</div>
-        <div id="kpi-last-val" class="num text-3xl font-bold mt-1">—</div>
-        <div id="kpi-last-sub" class="text-sm text-slate-600 mt-1.5">—</div>
+      <div id="glucose-preview" class="mt-5 pt-4 border-t border-slate-200 text-base text-slate-600">
+        Ultimo valore: nessun dato salvato nel browser.
       </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5">
-        <div class="text-sm font-medium text-slate-600">Media</div>
-        <div id="kpi-avg-val" class="num text-3xl font-bold mt-1">—</div>
-        <div id="kpi-avg-sub" class="text-sm text-slate-600 mt-1.5">—</div>
-      </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5">
-        <div class="text-sm font-medium text-slate-600">Registrazioni</div>
-        <div id="kpi-count-val" class="num text-3xl font-bold mt-1">0</div>
-        <div class="text-sm text-slate-600 mt-1.5">In questo browser</div>
-      </div>
-    </section>
+    </a>
 
-    <!-- Grafico -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5">
-      <h2 class="text-lg font-bold mb-4">Andamento (mmol/L)</h2>
-      <div class="relative h-72 w-full">
-        <canvas id="glucoseChart"></canvas>
-      </div>
-    </section>
-
-    <!-- Storico -->
-    <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200">
-        <h2 class="text-lg font-bold">Storico</h2>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-base">
-          <thead class="bg-slate-100 text-sm text-slate-700 border-b border-slate-200">
-            <tr>
-              <th class="px-5 py-3.5 font-bold">Data e ora</th>
-              <th class="px-5 py-3.5 font-bold">Valore</th>
-              <th class="px-5 py-3.5 font-bold">Stato</th>
-              <th class="px-5 py-3.5 font-bold">Momento</th>
-              <th class="px-5 py-3.5 font-bold text-right">Elimina</th>
-            </tr>
-          </thead>
-          <tbody id="entries-table" class="divide-y divide-slate-200"></tbody>
-        </table>
-      </div>
+    <!-- Prossimi moduli -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+      <h2 class="text-xl font-bold text-slate-900">Prossimi moduli</h2>
+      <ul class="divide-y divide-slate-200 text-base text-slate-600">
+        <li class="py-3 flex items-center justify-between gap-3">
+          <span><strong>Pasti</strong> — controllo incrociato con il glucosio</span>
+          <span class="text-sm bg-slate-100 text-slate-600 px-3 py-1 rounded-lg shrink-0">In arrivo</span>
+        </li>
+        <li class="py-3 flex items-center justify-between gap-3">
+          <span><strong>Attività fisica</strong> — camminate, passi e durata</span>
+          <span class="text-sm bg-slate-100 text-slate-600 px-3 py-1 rounded-lg shrink-0">In arrivo</span>
+        </li>
+        <li class="py-3 flex items-center justify-between gap-3">
+          <span><strong>Pressione</strong> — sistolica, diastolica e battiti</span>
+          <span class="text-sm bg-slate-100 text-slate-600 px-3 py-1 rounded-lg shrink-0">In arrivo</span>
+        </li>
+        <li class="py-3 flex items-center justify-between gap-3">
+          <span><strong>Sonno</strong> — ore totali e qualità</span>
+          <span class="text-sm bg-slate-100 text-slate-600 px-3 py-1 rounded-lg shrink-0">In arrivo</span>
+        </li>
+      </ul>
     </section>
 
   </main>
 
-  <!-- Modale -->
-  <div id="modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
-      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h3 class="text-xl font-bold">Nuova misurazione</h3>
-        <button onclick="closeModal()" class="text-slate-500 hover:text-slate-900 text-2xl leading-none px-2">×</button>
-      </div>
-
-      <form id="glucose-form" class="p-6 space-y-5">
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1.5">Data</label>
-            <input type="date" id="input-date" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base num" />
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1.5">Ora</label>
-            <input type="time" id="input-time" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base num" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1.5">Valore (mmol/L)</label>
-          <input type="text" inputmode="decimal" id="input-value" placeholder="es. 6,1" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-xl font-bold num" />
-        </div>
-
-        <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1.5">Momento</label>
-          <select id="input-context" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base bg-white">
-            <option value="A digiuno">A digiuno</option>
-            <option value="Pre-pasto">Pre-pasto</option>
-            <option value="Dopo pasto">Dopo pasto</option>
-          </select>
-        </div>
-
-        <div id="postmeal-group" class="hidden grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1.5">Tempo dopo pasto</label>
-            <input type="number" min="1" step="0.5" id="input-after-val" value="2" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base bg-white num" />
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1.5">Unità</label>
-            <select id="input-after-unit" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base bg-white">
-              <option value="h">Ore (h)</option>
-              <option value="min">Minuti (min)</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1.5">Note (opzionale)</label>
-          <input type="text" id="input-notes" placeholder="es. colazione, camminata" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base" />
-        </div>
-
-        <div id="live-preview" class="hidden rounded-xl p-4 border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-          <div id="preview-mgdl" class="text-lg font-bold num">— mg/dL</div>
-          <span id="preview-badge" class="px-3.5 py-1.5 rounded-xl text-sm font-bold">—</span>
-        </div>
-
-        <div class="flex justify-end gap-3 pt-2">
-          <button type="button" onclick="closeModal()" class="px-5 py-2.5 text-base font-semibold text-slate-700 hover:bg-slate-100 rounded-xl">Annulla</button>
-          <button type="submit" class="px-6 py-2.5 text-base font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl">Salva</button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <footer class="max-w-3xl mx-auto px-5 py-6 text-sm text-slate-500 text-center">
+    I dati restano salvati solo in questo browser (localStorage).
+  </footer>
 
   <script>
-    const STORAGE_KEY = 'glucoTrackData';
-    let chartInstance = null;
+    const oggi = new Date();
+    document.getElementById('current-date').textContent = oggi.toLocaleDateString('it-IT', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    });
 
-    const defaultEntries = [{
-      id: 'sample-1',
-      date: new Date().toISOString().split('T')[0],
-      time: '09:25',
-      mmol: 6.1,
-      context: 'A digiuno',
-      afterText: '',
-      notes: 'Esempio iniziale'
-    }];
-
-    function loadEntries() {
+    (function loadLastGlucose() {
+      const el = document.getElementById('glucose-preview');
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultEntries));
-          return [...defaultEntries];
-        }
-        return JSON.parse(raw);
-      } catch { return []; }
-    }
-
-    function saveEntries(entries) { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
-    function toMgDl(mmol) { return Math.round(mmol * 18.0182); }
-
-    function classify(mmol, context) {
-      const isPost = context === 'Dopo pasto';
-      if (mmol < 3.0) return { label: 'Ipo grave', color: '#0f172a', badgeClass: 'bg-slate-900 text-white' };
-      if (mmol < 3.9) return { label: 'Ipoglicemia', color: '#2563eb', badgeClass: 'bg-blue-600 text-white' };
-      if (mmol >= 13.9) return { label: 'Iper grave', color: '#7e22ce', badgeClass: 'bg-purple-700 text-white' };
-      if (isPost) {
-        if (mmol < 7.8) return { label: 'Bene', color: '#059669', badgeClass: 'bg-emerald-600 text-white' };
-        if (mmol < 11.1) return { label: 'Prediabete', color: '#f59e0b', badgeClass: 'bg-amber-400 text-slate-900' };
-        return { label: 'Diabete', color: '#dc2626', badgeClass: 'bg-red-600 text-white' };
-      }
-      if (mmol <= 5.5) return { label: 'Bene', color: '#059669', badgeClass: 'bg-emerald-600 text-white' };
-      if (mmol <= 6.9) return { label: 'Prediabete', color: '#f59e0b', badgeClass: 'bg-amber-400 text-slate-900' };
-      return { label: 'Diabete', color: '#dc2626', badgeClass: 'bg-red-600 text-white' };
-    }
-
-    function sortEntriesDesc(entries) {
-      return [...entries].sort((a, b) => new Date(`${b.date}T${b.time}`) - new Date(`${a.date}T${a.time}`));
-    }
-
-    function render() {
-      const entries = sortEntriesDesc(loadEntries());
-      const tbody = document.getElementById('entries-table');
-      tbody.innerHTML = '';
-
-      if (entries.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-5 py-8 text-center text-slate-500">Nessun valore registrato.</td></tr>`;
-        document.getElementById('kpi-last-val').textContent = '—';
-        document.getElementById('kpi-last-sub').textContent = '—';
-        document.getElementById('kpi-avg-val').textContent = '—';
-        document.getElementById('kpi-avg-sub').textContent = '—';
-        document.getElementById('kpi-count-val').textContent = '0';
-        renderChart([]);
-        return;
-      }
-
-      const latest = entries[0];
-      const latestSt = classify(latest.mmol, latest.context);
-      document.getElementById('kpi-last-val').textContent = `${latest.mmol.toFixed(1).replace('.', ',')} mmol/L`;
-      document.getElementById('kpi-last-sub').innerHTML = `<span class="num">${toMgDl(latest.mmol)} mg/dL</span> · <span class="px-2.5 py-0.5 rounded-lg font-semibold ${latestSt.badgeClass}">${latestSt.label}</span>`;
-
-      const avg = entries.reduce((s, e) => s + e.mmol, 0) / entries.length;
-      document.getElementById('kpi-avg-val').textContent = `${avg.toFixed(1).replace('.', ',')} mmol/L`;
-      document.getElementById('kpi-avg-sub').textContent = `${toMgDl(avg)} mg/dL`;
-      document.getElementById('kpi-count-val').textContent = String(entries.length);
-
-      entries.forEach(entry => {
-        const st = classify(entry.mmol, entry.context);
-        const tr = document.createElement('tr');
-        const dateFmt = entry.date.split('-').reverse().join('/');
-        const moment = entry.afterText ? `${entry.context} (${entry.afterText})` : entry.context;
-
-        tr.innerHTML = `
-          <td class="px-5 py-4 num whitespace-nowrap"><strong>${dateFmt}</strong> · ${entry.time}</td>
-          <td class="px-5 py-4 num whitespace-nowrap"><strong>${entry.mmol.toFixed(1).replace('.', ',')}</strong> <span class="text-slate-600 text-sm">(${toMgDl(entry.mmol)} mg/dL)</span></td>
-          <td class="px-5 py-4 whitespace-nowrap"><span class="px-3 py-1 rounded-xl text-sm font-bold ${st.badgeClass}">${st.label}</span></td>
-          <td class="px-5 py-4">${moment}${entry.notes ? `<div class="text-sm text-slate-600">${entry.notes}</div>` : ''}</td>
-          <td class="px-5 py-4 text-right"><button onclick="deleteEntry('${entry.id}')" class="text-slate-500 hover:text-red-700 font-semibold px-2 py-1">Elimina</button></td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      renderChart([...entries].reverse());
-    }
-
-    function renderChart(chron) {
-      const ctx = document.getElementById('glucoseChart').getContext('2d');
-      if (chartInstance) chartInstance.destroy();
-      chartInstance = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: chron.map(e => `${e.date.slice(5).split('-').reverse().join('/')} ${e.time}`),
-          datasets: [{
-            data: chron.map(e => e.mmol),
-            borderColor: '#0f766e',
-            backgroundColor: 'rgba(15, 118, 110, 0.12)',
-            borderWidth: 3,
-            tension: 0.25,
-            fill: true,
-            pointRadius: 7,
-            pointBackgroundColor: chron.map(e => classify(e.mmol, e.context).color),
-            pointBorderColor: '#fff',
-            pointBorderWidth: 2
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            y: { suggestedMin: 3, suggestedMax: 10, ticks: { font: { size: 14 } } },
-            x: { ticks: { font: { size: 13 } } }
+        const keys = ['glucoTrackData', 'glucoseData', 'glucotrack_entries'];
+        for (const k of keys) {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const arr = JSON.parse(raw);
+          if (!Array.isArray(arr) || arr.length === 0) continue;
+          const sorted = [...arr].sort((a, b) => new Date(`${b.date}T${b.time}`) - new Date(`${a.date}T${a.time}`));
+          const latest = sorted[0];
+          const val = parseFloat(latest.mmol ?? latest.value);
+          if (!isNaN(val)) {
+            const mgdl = Math.round(val * 18.0182);
+            const dt = latest.date ? latest.date.split('-').reverse().join('/') : '';
+            el.innerHTML = `Ultimo valore: <strong class="num text-slate-900">${val.toFixed(1).replace('.', ',')} mmol/L</strong> <span class="num">(${mgdl} mg/dL)</span> · ${dt} ${latest.time || ''}`;
+            return;
           }
         }
-      });
-    }
-
-    function openModal() {
-      const now = new Date();
-      document.getElementById('input-date').value = now.toISOString().split('T')[0];
-      document.getElementById('input-time').value = now.toTimeString().slice(0, 5);
-      document.getElementById('input-value').value = '';
-      document.getElementById('input-notes').value = '';
-      document.getElementById('input-context').value = 'A digiuno';
-      document.getElementById('postmeal-group').classList.add('hidden');
-      document.getElementById('live-preview').classList.add('hidden');
-      document.getElementById('modal').classList.remove('hidden');
-      document.getElementById('modal').classList.add('flex');
-      document.getElementById('input-value').focus();
-    }
-
-    function closeModal() {
-      document.getElementById('modal').classList.add('hidden');
-      document.getElementById('modal').classList.remove('flex');
-    }
-
-    function updatePreview() {
-      const val = parseFloat(document.getElementById('input-value').value.replace(',', '.'));
-      const ctx = document.getElementById('input-context').value;
-      const box = document.getElementById('live-preview');
-      if (!isNaN(val) && val > 0) {
-        const st = classify(val, ctx);
-        document.getElementById('preview-mgdl').textContent = `${toMgDl(val)} mg/dL`;
-        const badge = document.getElementById('preview-badge');
-        badge.textContent = st.label;
-        badge.className = `px-3.5 py-1.5 rounded-xl text-sm font-bold ${st.badgeClass}`;
-        box.classList.remove('hidden');
-      } else {
-        box.classList.add('hidden');
-      }
-    }
-
-    document.getElementById('input-value').addEventListener('input', updatePreview);
-    document.getElementById('input-context').addEventListener('change', (e) => {
-      document.getElementById('postmeal-group').classList.toggle('hidden', e.target.value !== 'Dopo pasto');
-      updatePreview();
-    });
-
-    document.getElementById('glucose-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const mmol = parseFloat(document.getElementById('input-value').value.replace(',', '.'));
-      if (isNaN(mmol) || mmol <= 0) return;
-      const context = document.getElementById('input-context').value;
-      let afterText = '';
-      if (context === 'Dopo pasto') {
-        const n = document.getElementById('input-after-val').value;
-        const u = document.getElementById('input-after-unit').value;
-        if (n) afterText = `${n} ${u}`;
-      }
-      const entries = loadEntries();
-      entries.push({
-        id: 'id-' + Date.now(),
-        date: document.getElementById('input-date').value,
-        time: document.getElementById('input-time').value,
-        mmol,
-        context,
-        afterText,
-        notes: document.getElementById('input-notes').value.trim()
-      });
-      saveEntries(entries);
-      closeModal();
-      render();
-    });
-
-    function deleteEntry(id) {
-      if (!confirm('Eliminare questa misurazione?')) return;
-      saveEntries(loadEntries().filter(e => e.id !== id));
-      render();
-    }
-
-    function exportCSV() {
-      const entries = sortEntriesDesc(loadEntries());
-      if (!entries.length) return alert('Nessun dato da esportare.');
-      const header = ['Data', 'Ora', 'mmol/L', 'mg/dL', 'Stato', 'Momento', 'Tempo Dopo Pasto', 'Note'];
-      const rows = entries.map(e => [
-        e.date, e.time, e.mmol.toString().replace('.', ','), toMgDl(e.mmol),
-        classify(e.mmol, e.context).label, e.context, e.afterText || '',
-        `"${(e.notes || '').replace(/"/g, '""')}"`
-      ]);
-      const csv = [header.join(';'), ...rows.map(r => r.join(';'))].join('\n');
-      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `glucosio_${new Date().toISOString().split('T')[0]}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    render();
+      } catch (_) {}
+    })();
   </script>
 </body>
 </html>
