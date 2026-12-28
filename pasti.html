@@ -61,7 +61,7 @@
     <!-- Valutazione automatica per cibo -->
     <section class="bg-white rounded-2xl border border-slate-200 p-5">
       <h2 class="text-lg font-bold mb-1">Valutazione automatica per cibo</h2>
-      <p class="text-sm text-slate-600 mb-4">Confronto automatico con le letture in <code>glucosio.html</code> entro ±3 ore dal pasto.</p>
+      <p class="text-sm text-slate-600 mb-4">Confronto automatico con le letture in <code>glucosio.html</code> entro ±3 ore dal pasto, affiancato all'IG.</p>
       <div id="food-summary" class="space-y-3 text-base text-slate-600">
         Nessun dato ancora disponibile.
       </div>
@@ -77,7 +77,7 @@
           <thead class="bg-slate-100 text-sm text-slate-700 border-b border-slate-200">
             <tr>
               <th class="px-5 py-3.5 font-bold">Data e ora</th>
-              <th class="px-5 py-3.5 font-bold">Pasto e cibo</th>
+              <th class="px-5 py-3.5 font-bold">Pasto, voci e IG</th>
               <th class="px-5 py-3.5 font-bold">Pre / Post</th>
               <th class="px-5 py-3.5 font-bold">Valutazione</th>
               <th class="px-5 py-3.5 font-bold text-right">Elimina</th>
@@ -92,8 +92,8 @@
 
   <!-- Modale inserimento pasto -->
   <div id="modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
-      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
         <h3 class="text-xl font-bold">Nuovo pasto</h3>
         <button onclick="closeModal()" class="text-slate-500 hover:text-slate-900 text-2xl leading-none px-2">×</button>
       </div>
@@ -125,20 +125,32 @@
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <label class="block text-sm font-bold text-slate-700">Menu cibi salvati</label>
             <button type="button" onclick="deleteSelectedFood()" class="text-xs font-semibold text-red-700 hover:underline">
-              Rimuovi selezionato
+              Rimuovi dal menu
             </button>
           </div>
-          <select id="saved-food-select" onchange="applySavedFood()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base bg-white">
-            <option value="">— Scegli da menu o scrivi sotto —</option>
-          </select>
+          <div class="flex gap-2">
+            <select id="saved-food-select" class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-base bg-white">
+              <option value="">— Scegli da menu —</option>
+            </select>
+            <button type="button" onclick="addFoodFromSelect()" class="shrink-0 px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 font-semibold text-sm">
+              + Dal menu
+            </button>
+          </div>
         </div>
 
         <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1.5">Cibo / descrizione</label>
-          <input type="text" id="input-food" required placeholder="es. Pane integrale, uova e caffè" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base" />
-          <label class="mt-2.5 inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+          <label class="block text-sm font-bold text-slate-700 mb-1.5">Aggiungi voce al pasto e indice glicemico (IG)</label>
+          <div class="grid grid-cols-1 sm:grid-cols-[1fr_110px_auto] gap-2">
+            <input type="text" id="input-food-item" placeholder="es. tiramisù porzione piccola" onkeydown="if(event.key==='Enter'){event.preventDefault();addFoodItem();}" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-base" />
+            <input type="number" id="input-food-gi" min="0" max="150" placeholder="IG (es. 55)" onkeydown="if(event.key==='Enter'){event.preventDefault();addFoodItem();}" class="rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
+            <button type="button" onclick="addFoodItem()" class="shrink-0 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm">
+              Aggiungi
+            </button>
+          </div>
+          <div id="selected-foods-list" class="mt-3 flex flex-wrap gap-2"></div>
+          <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
             <input type="checkbox" id="save-food-check" checked class="w-4 h-4 accent-amber-600" />
-            Salva questo cibo nel menu per riutilizzarlo
+            Salva le nuove voci (e il loro IG) nel menu
           </label>
         </div>
 
@@ -154,6 +166,7 @@
     const MEALS_KEY = 'mealsTrackData';
     const FOODS_KEY = 'mealsSavedFoods';
     const GLUCOSE_KEY = 'glucoTrackData';
+    let draftFoods = [];
 
     function loadJSON(key, fallback) {
       try {
@@ -174,7 +187,35 @@
       return new Date(`${dateStr}T${timeStr || '00:00'}`).getTime();
     }
 
-    // Incrocio con le misurazioni di glucosio (±3 ore)
+    function normalizeFoodsList(rawList) {
+      if (!Array.isArray(rawList)) return [];
+      return rawList.map(item => {
+        if (typeof item === 'string') return { name: item.trim(), gi: null };
+        const giNum = item.gi === '' || item.gi === null || item.gi === undefined ? null : Number(item.gi);
+        return {
+          name: String(item.name || item.food || '').trim(),
+          gi: Number.isFinite(giNum) && giNum >= 0 ? giNum : null
+        };
+      }).filter(x => x.name);
+    }
+
+    function giBadgeClass(gi) {
+      if (gi === null || gi === undefined) return 'bg-slate-100 text-slate-600';
+      if (gi <= 55) return 'bg-emerald-100 text-emerald-900';
+      if (gi <= 69) return 'bg-amber-100 text-amber-900';
+      return 'bg-red-100 text-red-900';
+    }
+
+    function getMealFoods(meal) {
+      if (Array.isArray(meal.foods) && meal.foods.length) {
+        return normalizeFoodsList(meal.foods);
+      }
+      if (typeof meal.food === 'string' && meal.food.trim()) {
+        return meal.food.split(',').map(s => ({ name: s.trim(), gi: null })).filter(x => x.name);
+      }
+      return [];
+    }
+
     function matchGlucose(meal) {
       const readings = loadJSON(GLUCOSE_KEY, []);
       const mealTs = parseTimestamp(meal.date, meal.time);
@@ -227,31 +268,81 @@
     }
 
     function renderSavedFoodsMenu() {
-      const foods = loadJSON(FOODS_KEY, []);
+      const foods = normalizeFoodsList(loadJSON(FOODS_KEY, []));
       const sel = document.getElementById('saved-food-select');
-      sel.innerHTML = '<option value="">— Scegli da menu o scrivi sotto —</option>';
-      foods.forEach(f => {
+      sel.innerHTML = '<option value="">— Scegli da menu —</option>';
+      foods.forEach((f, idx) => {
         const opt = document.createElement('option');
-        opt.value = f;
-        opt.textContent = f;
+        opt.value = String(idx);
+        opt.textContent = f.gi !== null ? `${f.name} (IG ${f.gi})` : f.name;
         sel.appendChild(opt);
       });
       document.getElementById('kpi-saved-foods').textContent = String(foods.length);
     }
 
-    function applySavedFood() {
-      const val = document.getElementById('saved-food-select').value;
-      if (val) document.getElementById('input-food').value = val;
+    function renderDraftFoods() {
+      const box = document.getElementById('selected-foods-list');
+      box.innerHTML = '';
+      if (!draftFoods.length) {
+        box.innerHTML = '<span class="text-sm text-slate-500">Nessuna voce aggiunta (es. tiramisù porzione piccola · IG 55, zuppa di ceci · IG 35, caffè moka · IG 0).</span>';
+        return;
+      }
+      draftFoods.forEach((item, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-950 text-sm font-semibold';
+        const giLabel = item.gi !== null ? ` <span class="px-1.5 py-0.5 rounded bg-white/80 text-xs num">IG ${item.gi}</span>` : '';
+        chip.innerHTML = `${item.name}${giLabel} <button type="button" onclick="removeDraftFood(${idx})" class="text-amber-800 hover:text-red-700 font-bold">×</button>`;
+        box.appendChild(chip);
+      });
+    }
+
+    function addFoodItem(nameOverride, giOverride) {
+      const nameInput = document.getElementById('input-food-item');
+      const giInput = document.getElementById('input-food-gi');
+      const name = (nameOverride ?? nameInput.value).trim();
+      if (!name) return;
+
+      const rawGi = giOverride !== undefined ? giOverride : giInput.value.trim();
+      const parsedGi = rawGi === '' || rawGi === null ? null : Number(rawGi);
+      const gi = Number.isFinite(parsedGi) && parsedGi >= 0 ? parsedGi : null;
+
+      const existingIdx = draftFoods.findIndex(f => f.name.toLowerCase() === name.toLowerCase());
+      if (existingIdx >= 0) {
+        if (gi !== null) draftFoods[existingIdx].gi = gi;
+      } else {
+        draftFoods.push({ name, gi });
+      }
+
+      if (nameOverride === undefined) {
+        nameInput.value = '';
+        giInput.value = '';
+      }
+      renderDraftFoods();
+      nameInput.focus();
+    }
+
+    function addFoodFromSelect() {
+      const sel = document.getElementById('saved-food-select');
+      if (sel.value === '') return;
+      const foods = normalizeFoodsList(loadJSON(FOODS_KEY, []));
+      const chosen = foods[Number(sel.value)];
+      if (!chosen) return;
+      addFoodItem(chosen.name, chosen.gi);
+      sel.value = '';
+    }
+
+    function removeDraftFood(idx) {
+      draftFoods.splice(idx, 1);
+      renderDraftFoods();
     }
 
     function deleteSelectedFood() {
       const sel = document.getElementById('saved-food-select');
-      const val = sel.value;
-      if (!val) return;
-      const foods = loadJSON(FOODS_KEY, []).filter(f => f !== val);
+      if (sel.value === '') return;
+      const foods = normalizeFoodsList(loadJSON(FOODS_KEY, []));
+      foods.splice(Number(sel.value), 1);
       saveJSON(FOODS_KEY, foods);
       renderSavedFoodsMenu();
-      document.getElementById('input-food').value = '';
     }
 
     function render() {
@@ -276,12 +367,19 @@
         const match = matchGlucose(meal);
         if (match.delta !== null) deltas.push(match.delta);
 
-        const key = meal.food.trim().toLowerCase();
-        if (!byFood.has(key)) byFood.set(key, { name: meal.food.trim(), count: 0, deltas: [], posts: [] });
-        const agg = byFood.get(key);
-        agg.count += 1;
-        if (match.delta !== null) agg.deltas.push(match.delta);
-        if (match.post) agg.posts.push(match.post.mmol);
+        const items = getMealFoods(meal);
+        const giValues = items.map(i => i.gi).filter(g => g !== null);
+        const avgMealGi = giValues.length ? Math.round(giValues.reduce((s, v) => s + v, 0) / giValues.length) : null;
+
+        items.forEach(item => {
+          const key = item.name.toLowerCase();
+          if (!byFood.has(key)) byFood.set(key, { name: item.name, gi: item.gi, count: 0, deltas: [], posts: [] });
+          const agg = byFood.get(key);
+          agg.count += 1;
+          if (item.gi !== null) agg.gi = item.gi;
+          if (match.delta !== null) agg.deltas.push(match.delta);
+          if (match.post) agg.posts.push(match.post.mmol);
+        });
 
         const dateFmt = meal.date.split('-').reverse().join('/');
         const preText = match.pre ? `Pre: ${match.pre.mmol.toFixed(1).replace('.', ',')}` : 'Pre: —';
@@ -294,8 +392,13 @@
         tr.innerHTML = `
           <td class="px-5 py-4 num whitespace-nowrap"><strong>${dateFmt}</strong> · ${meal.time}</td>
           <td class="px-5 py-4">
-            <div class="text-xs font-bold uppercase tracking-wide text-amber-700">${meal.type}</div>
-            <div class="font-bold text-slate-900">${meal.food}</div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="text-xs font-bold uppercase tracking-wide text-amber-700">${meal.type}</span>
+              ${avgMealGi !== null ? `<span class="text-xs font-bold px-2 py-0.5 rounded-lg num ${giBadgeClass(avgMealGi)}">IG medio ${avgMealGi}</span>` : ''}
+            </div>
+            <ul class="list-disc list-inside font-semibold text-slate-900 space-y-0.5">
+              ${items.map(i => `<li>${i.name}${i.gi !== null ? ` <span class="text-xs font-bold px-1.5 py-0.5 rounded num ${giBadgeClass(i.gi)}">IG ${i.gi}</span>` : ''}</li>`).join('')}
+            </ul>
           </td>
           <td class="px-5 py-4 num text-sm">
             <div>${preText} · ${postText}</div>
@@ -336,7 +439,9 @@
         row.className = 'flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200';
         row.innerHTML = `
           <div>
-            <strong>${item.name}</strong> <span class="text-sm text-slate-600">(${item.count}×${maxP !== null ? ` · picco ${maxP.toFixed(1).replace('.', ',')} mmol/L` : ''})</span>
+            <strong>${item.name}</strong>
+            ${item.gi !== null ? `<span class="ml-1.5 text-xs font-bold px-2 py-0.5 rounded num ${giBadgeClass(item.gi)}">IG ${item.gi}</span>` : ''}
+            <span class="text-sm text-slate-600">(${item.count}×${maxP !== null ? ` · picco ${maxP.toFixed(1).replace('.', ',')} mmol/L` : ''})</span>
             <div class="text-sm text-slate-600">${note}</div>
           </div>
           <span class="px-3 py-1 rounded-xl text-xs font-bold ${badge}">${avgD === null ? 'Da valutare' : (avgD < 1.7 ? 'Basso' : (avgD < 3.0 ? 'Moderato' : 'Alto'))}</span>
@@ -349,12 +454,15 @@
       const now = new Date();
       document.getElementById('input-date').value = now.toISOString().split('T')[0];
       document.getElementById('input-time').value = now.toTimeString().slice(0, 5);
-      document.getElementById('input-food').value = '';
+      draftFoods = [];
+      document.getElementById('input-food-item').value = '';
+      document.getElementById('input-food-gi').value = '';
       document.getElementById('saved-food-select').value = '';
       document.getElementById('save-food-check').checked = true;
+      renderDraftFoods();
       document.getElementById('modal').classList.remove('hidden');
       document.getElementById('modal').classList.add('flex');
-      document.getElementById('input-food').focus();
+      document.getElementById('input-food-item').focus();
     }
 
     function closeModal() {
@@ -364,26 +472,39 @@
 
     document.getElementById('meal-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const food = document.getElementById('input-food').value.trim();
-      if (!food) return;
+      const pendingName = document.getElementById('input-food-item').value.trim();
+      const pendingGi = document.getElementById('input-food-gi').value.trim();
+      if (pendingName) addFoodItem(pendingName, pendingGi);
 
+      if (!draftFoods.length) {
+        alert('Aggiungi almeno una voce al pasto.');
+        return;
+      }
+
+      const foodsCopy = draftFoods.map(f => ({ ...f }));
       const meals = loadJSON(MEALS_KEY, []);
       meals.push({
         id: 'meal-' + Date.now(),
         date: document.getElementById('input-date').value,
         time: document.getElementById('input-time').value,
         type: document.getElementById('input-type').value,
-        food
+        foods: foodsCopy,
+        food: foodsCopy.map(f => f.name).join(', ')
       });
       saveJSON(MEALS_KEY, meals);
 
       if (document.getElementById('save-food-check').checked) {
-        const foods = loadJSON(FOODS_KEY, []);
-        if (!foods.some(f => f.toLowerCase() === food.toLowerCase())) {
-          foods.push(food);
-          foods.sort((a, b) => a.localeCompare(b, 'it'));
-          saveJSON(FOODS_KEY, foods);
+        const foods = normalizeFoodsList(loadJSON(FOODS_KEY, []));
+        for (const item of foodsCopy) {
+          const idx = foods.findIndex(f => f.name.toLowerCase() === item.name.toLowerCase());
+          if (idx >= 0) {
+            if (item.gi !== null) foods[idx].gi = item.gi;
+          } else {
+            foods.push({ name: item.name, gi: item.gi });
+          }
         }
+        foods.sort((a, b) => a.name.localeCompare(b.name, 'it'));
+        saveJSON(FOODS_KEY, foods);
       }
 
       closeModal();
