@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glucosio — La Mia Salute</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body {
+      background-color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-teal-700 bg-slate-100 hover:bg-teal-50 px-3 py-1.5 rounded-lg transition">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>Home</span>
+        </a>
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm">
+            <i class="fa-solid fa-droplet"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold leading-tight text-slate-900">Glucosio</h1>
+            <p class="text-[11px] text-slate-500 hidden sm:block">Monitoraggio glicemia mmol/L &amp; mg/dL</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-50 px-3 py-2 rounded-xl transition">
+          <i class="fa-solid fa-download"></i>
+          <span class="hidden sm:inline">Esporta CSV</span>
+        </button>
+        <button onclick="openModal()" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 px-3.5 py-2 rounded-xl shadow-sm transition">
+          <i class="fa-solid fa-plus"></i>
+          <span>Nuovo Valore</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full space-y-6">
+
+    <!-- Legenda Cromatica -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Scala Cromatica di Riferimento</div>
+      <div class="flex flex-wrap gap-2 text-xs font-medium">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 text-white">
+          <span class="w-2 h-2 rounded-full bg-slate-400"></span> Nero: Ipoglicemia pericolosa (&lt; 3,0)
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-600 text-white">
+          <span class="w-2 h-2 rounded-full bg-blue-200"></span> Blu: Ipoglicemia (3,0–3,8)
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-600 text-white">
+          <span class="w-2 h-2 rounded-full bg-emerald-200"></span> Verde: Bene
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400 text-slate-900">
+          <span class="w-2 h-2 rounded-full bg-amber-700"></span> Giallo: Prediabete
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600 text-white">
+          <span class="w-2 h-2 rounded-full bg-red-200"></span> Rosso: Diabete
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-700 text-white">
+          <span class="w-2 h-2 rounded-full bg-purple-200"></span> Viola: Iperglicemia pericolosa (&ge; 13,9)
+        </span>
+      </div>
+    </div>
+
+    <!-- Riepilogo KPI -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 mb-1">Ultimo valore</div>
+        <div id="kpi-last-val" class="text-2xl font-bold text-slate-900">—</div>
+        <div id="kpi-last-sub" class="text-xs text-slate-500 mt-1">Nessuna misurazione</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 mb-1">Media totale</div>
+        <div id="kpi-avg-val" class="text-2xl font-bold text-slate-900">—</div>
+        <div id="kpi-avg-sub" class="text-xs text-slate-500 mt-1">— mg/dL</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 mb-1">Misurazioni registrate</div>
+        <div id="kpi-count-val" class="text-2xl font-bold text-slate-900">0</div>
+        <div class="text-xs text-slate-500 mt-1">Salvate nel browser</div>
+      </div>
+    </div>
+
+    <!-- Grafico -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <h2 class="text-sm font-bold text-slate-800 mb-4">Andamento nel tempo (mmol/L)</h2>
+      <div class="relative h-64 w-full">
+        <canvas id="glucoseChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Storico Misurazioni -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800">Storico misurazioni</h2>
+        <span class="text-xs text-slate-400">Ordinate dalla più recente</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
+            <tr>
+              <th class="px-5 py-3 font-semibold">Data e Ora</th>
+              <th class="px-5 py-3 font-semibold">Valore</th>
+              <th class="px-5 py-3 font-semibold">Stato</th>
+              <th class="px-5 py-3 font-semibold">Momento</th>
+              <th class="px-5 py-3 font-semibold text-right">Azioni</th>
+            </tr>
+          </thead>
+          <tbody id="entries-table" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modale Inserimento -->
+  <div id="modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Nuova Misurazione</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="glucose-form" class="p-6 space-y-4">
+        <!-- Data e Ora -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data</label>
+            <input type="date" id="input-date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ora</label>
+            <input type="time" id="input-time" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
+          </div>
+        </div>
+
+        <!-- Valore in mmol/L -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Valore Glicemia (mmol/L)</label>
+          <input type="text" inputmode="decimal" id="input-value" placeholder="es. 6,1" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-lg font-semibold focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
+        </div>
+
+        <!-- Momento -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Momento</label>
+          <select id="input-context" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none bg-white">
+            <option value="A digiuno">A digiuno</option>
+            <option value="Pre-pasto">Pre-pasto</option>
+            <option value="Dopo pasto">Dopo pasto</option>
+          </select>
+        </div>
+
+        <!-- Tempo dopo pasto (visibile solo se Dopo pasto) -->
+        <div id="postmeal-group" class="hidden grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tempo trascorso</label>
+            <input type="number" min="1" step="0.5" id="input-after-val" value="2" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Unità</label>
+            <select id="input-after-unit" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="h">Ore (h)</option>
+              <option value="min">Minuti (min)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Note -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Note (opzionale)</label>
+          <input type="text" id="input-notes" placeholder="es. dopo colazione, camminata..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
+        </div>
+
+        <!-- Anteprima live conversione & colore -->
+        <div id="live-preview" class="rounded-xl p-3 border border-slate-200 bg-slate-50 flex items-center justify-between hidden">
+          <div>
+            <div class="text-[11px] uppercase font-semibold text-slate-500">Conversione</div>
+            <div id="preview-mgdl" class="text-base font-bold text-slate-900">— mg/dL</div>
+          </div>
+          <span id="preview-badge" class="px-3 py-1 rounded-full text-xs font-bold">—</span>
+        </div>
+
+        <!-- Pulsanti -->
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">Annulla</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-sm transition">Salva Misurazione</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'glucoTrackData';
+    let chartInstance = null;
+
+    // Dati iniziali di esempio (solo se localStorage è vuoto)
+    const defaultEntries = [
+      {
+        id: 'sample-1',
+        date: new Date().toISOString().split('T')[0],
+        time: '09:25',
+        mmol: 6.1,
+        context: 'A digiuno',
+        afterText: '',
+        notes: 'Misurazione di esempio'
+      }
+    ];
+
+    function loadEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultEntries));
+          return [...defaultEntries];
+        }
+        return JSON.parse(raw);
+      } catch {
+        return [];
+      }
+    }
+
+    function saveEntries(entries) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+
+    function toMgDl(mmol) {
+      return Math.round(mmol * 18.0182);
+    }
+
+    // Classificazione cromatica personalizzata
+    function classify(mmol, context) {
+      const isPost = context === 'Dopo pasto';
+
+      if (mmol < 3.0) {
+        return { label: 'Ipoglicemia pericolosa', color: '#0f172a', badgeClass: 'bg-slate-900 text-white' };
+      }
+      if (mmol < 3.9) {
+        return { label: 'Ipoglicemia', color: '#2563eb', badgeClass: 'bg-blue-600 text-white' };
+      }
+      if (mmol >= 13.9) {
+        return { label: 'Iperglicemia pericolosa', color: '#7e22ce', badgeClass: 'bg-purple-700 text-white' };
+      }
+
+      if (isPost) {
+        if (mmol < 7.8) return { label: 'Bene', color: '#059669', badgeClass: 'bg-emerald-600 text-white' };
+        if (mmol < 11.1) return { label: 'Prediabete', color: '#f59e0b', badgeClass: 'bg-amber-400 text-slate-900' };
+        return { label: 'Diabete', color: '#dc2626', badgeClass: 'bg-red-600 text-white' };
+      } else {
+        if (mmol <= 5.5) return { label: 'Bene', color: '#059669', badgeClass: 'bg-emerald-600 text-white' };
+        if (mmol <= 6.9) return { label: 'Prediabete', color: '#f59e0b', badgeClass: 'bg-amber-400 text-slate-900' };
+        return { label: 'Diabete', color: '#dc2626', badgeClass: 'bg-red-600 text-white' };
+      }
+    }
+
+    function sortEntriesDesc(entries) {
+      return [...entries].sort((a, b) => {
+        const dtA = new Date(`${a.date}T${a.time}`);
+        const dtB = new Date(`${b.date}T${b.time}`);
+        return dtB - dtA;
+      });
+    }
+
+    function render() {
+      const entries = sortEntriesDesc(loadEntries());
+      const tbody = document.getElementById('entries-table');
+      tbody.innerHTML = '';
+
+      if (entries.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-5 py-8 text-center text-slate-400 text-sm">Nessuna misurazione registrata. Clicca su "Nuovo Valore" per iniziare.</td></tr>`;
+        document.getElementById('kpi-last-val').textContent = '—';
+        document.getElementById('kpi-last-sub').textContent = 'Nessuna misurazione';
+        document.getElementById('kpi-avg-val').textContent = '—';
+        document.getElementById('kpi-avg-sub').textContent = '— mg/dL';
+        document.getElementById('kpi-count-val').textContent = '0';
+        renderChart([]);
+        return;
+      }
+
+      // KPI
+      const latest = entries[0];
+      const latestStatus = classify(latest.mmol, latest.context);
+      document.getElementById('kpi-last-val').innerHTML = `${latest.mmol.toFixed(1).replace('.', ',')} <span class="text-sm font-medium text-slate-500">mmol/L</span>`;
+      document.getElementById('kpi-last-sub').innerHTML = `${toMgDl(latest.mmol)} mg/dL · <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${latestStatus.badgeClass}">${latestStatus.label}</span>`;
+
+      const avg = entries.reduce((sum, e) => sum + e.mmol, 0) / entries.length;
+      document.getElementById('kpi-avg-val').innerHTML = `${avg.toFixed(1).replace('.', ',')} <span class="text-sm font-medium text-slate-500">mmol/L</span>`;
+      document.getElementById('kpi-avg-sub').textContent = `${toMgDl(avg)} mg/dL`;
+      document.getElementById('kpi-count-val').textContent = entries.length;
+
+      // Tabella
+      entries.forEach(entry => {
+        const status = classify(entry.mmol, entry.context);
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition';
+        const formattedDate = entry.date.split('-').reverse().join('/');
+        const momentText = entry.afterText ? `${entry.context} (${entry.afterText})` : entry.context;
+
+        tr.innerHTML = `
+          <td class="px-5 py-3.5 whitespace-nowrap">
+            <div class="font-semibold text-slate-800">${formattedDate}</div>
+            <div class="text-xs text-slate-500">${entry.time}</div>
+          </td>
+          <td class="px-5 py-3.5 whitespace-nowrap">
+            <div class="font-bold text-slate-900">${entry.mmol.toFixed(1).replace('.', ',')} mmol/L</div>
+            <div class="text-xs text-slate-500">${toMgDl(entry.mmol)} mg/dL</div>
+          </td>
+          <td class="px-5 py-3.5 whitespace-nowrap">
+            <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${status.badgeClass}">
+              ${status.label}
+            </span>
+          </td>
+          <td class="px-5 py-3.5">
+            <div class="text-slate-800 text-xs font-medium">${momentText}</div>
+            ${entry.notes ? `<div class="text-[11px] text-slate-500 mt-0.5">${entry.notes}</div>` : ''}
+          </td>
+          <td class="px-5 py-3.5 text-right whitespace-nowrap">
+            <button onclick="deleteEntry('${entry.id}')" class="text-slate-400 hover:text-red-600 p-1.5 rounded-lg transition" title="Elimina">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      renderChart([...entries].reverse());
+    }
+
+    function renderChart(chronologicalEntries) {
+      const ctx = document.getElementById('glucoseChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+
+      const labels = chronologicalEntries.map(e => `${e.date.slice(5).split('-').reverse().join('/')} ${e.time}`);
+      const values = chronologicalEntries.map(e => e.mmol);
+      const colors = chronologicalEntries.map(e => classify(e.mmol, e.context).color);
+
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Glicemia (mmol/L)',
+            data: values,
+            borderColor: '#0d9488',
+            backgroundColor: 'rgba(13, 148, 136, 0.1)',
+            borderWidth: 2,
+            tension: 0.25,
+            fill: true,
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            pointBackgroundColor: colors,
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: false, suggestedMin: 3, suggestedMax: 10 }
+          }
+        }
+      });
+    }
+
+    function openModal() {
+      const now = new Date();
+      document.getElementById('input-date').value = now.toISOString().split('T')[0];
+      document.getElementById('input-time').value = now.toTimeString().slice(0, 5);
+      document.getElementById('input-value').value = '';
+      document.getElementById('input-notes').value = '';
+      document.getElementById('input-context').value = 'A digiuno';
+      document.getElementById('postmeal-group').classList.add('hidden');
+      document.getElementById('live-preview').classList.add('hidden');
+      document.getElementById('modal').classList.remove('hidden');
+      document.getElementById('modal').classList.add('flex');
+      document.getElementById('input-value').focus();
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.add('hidden');
+      document.getElementById('modal').classList.remove('flex');
+    }
+
+    function updatePreview() {
+      const raw = document.getElementById('input-value').value.replace(',', '.');
+      const val = parseFloat(raw);
+      const ctx = document.getElementById('input-context').value;
+      const preview = document.getElementById('live-preview');
+
+      if (!isNaN(val) && val > 0) {
+        const status = classify(val, ctx);
+        document.getElementById('preview-mgdl').textContent = `${toMgDl(val)} mg/dL`;
+        const badge = document.getElementById('preview-badge');
+        badge.textContent = status.label;
+        badge.className = `px-3 py-1 rounded-full text-xs font-bold ${status.badgeClass}`;
+        preview.classList.remove('hidden');
+      } else {
+        preview.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('input-value').addEventListener('input', updatePreview);
+    document.getElementById('input-context').addEventListener('change', (e) => {
+      const group = document.getElementById('postmeal-group');
+      if (e.target.value === 'Dopo pasto') group.classList.remove('hidden');
+      else group.classList.add('hidden');
+      updatePreview();
+    });
+
+    document.getElementById('glucose-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const rawVal = document.getElementById('input-value').value.replace(',', '.');
+      const mmol = parseFloat(rawVal);
+      if (isNaN(mmol) || mmol <= 0) return;
+
+      const context = document.getElementById('input-context').value;
+      let afterText = '';
+      if (context === 'Dopo pasto') {
+        const n = document.getElementById('input-after-val').value;
+        const u = document.getElementById('input-after-unit').value;
+        if (n) afterText = `${n} ${u}`;
+      }
+
+      const entries = loadEntries();
+      entries.push({
+        id: 'id-' + Date.now(),
+        date: document.getElementById('input-date').value,
+        time: document.getElementById('input-time').value,
+        mmol,
+        context,
+        afterText,
+        notes: document.getElementById('input-notes').value.trim()
+      });
+
+      saveEntries(entries);
+      closeModal();
+      render();
+    });
+
+    function deleteEntry(id) {
+      if (!confirm('Vuoi eliminare questa misurazione?')) return;
+      const entries = loadEntries().filter(e => e.id !== id);
+      saveEntries(entries);
+      render();
+    }
+
+    function exportCSV() {
+      const entries = sortEntriesDesc(loadEntries());
+      if (entries.length === 0) return alert('Nessun dato da esportare.');
+      const header = ['Data', 'Ora', 'mmol/L', 'mg/dL', 'Stato', 'Momento', 'Tempo Dopo Pasto', 'Note'];
+      const rows = entries.map(e => [
+        e.date,
+        e.time,
+        e.mmol.toString().replace('.', ','),
+        toMgDl(e.mmol),
+        classify(e.mmol, e.context).label,
+        e.context,
+        e.afterText || '',
+        `"${(e.notes || '').replace(/"/g, '""')}"`
+      ]);
+      const csv = [header.join(';'), ...rows.map(r => r.join(';'))].join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `glucosio_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    render();
+  </script>
+</body>
+</html>
