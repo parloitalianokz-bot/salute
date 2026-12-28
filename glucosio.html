@@ -25,7 +25,10 @@
         <a href="index.html" class="text-base font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl transition">
           ← Home
         </a>
-        <h1 class="text-2xl font-bold">Glucosio</h1>
+        <div>
+          <h1 class="text-2xl font-bold leading-tight">Glucosio</h1>
+          <div id="sync-status" class="text-xs font-medium text-slate-500">Modalità locale</div>
+        </div>
       </div>
       <div class="flex items-center gap-3">
         <button onclick="exportCSV()" class="text-base font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 px-4 py-2 rounded-xl transition">
@@ -68,11 +71,11 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-5">
         <div class="text-sm font-medium text-slate-600">Registrazioni</div>
         <div id="kpi-count-val" class="num text-3xl font-bold mt-1">0</div>
-        <div class="text-sm text-slate-600 mt-1.5">In questo browser</div>
+        <div id="kpi-count-sub" class="text-sm text-slate-600 mt-1.5">In questo browser</div>
       </div>
     </section>
 
-    <!-- Grafico -->
+    <!-- Grafico con linee di riferimento Min / Max -->
     <section class="bg-white rounded-2xl border border-slate-200 p-5">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h2 class="text-lg font-bold">Andamento (mmol/L)</h2>
@@ -87,7 +90,7 @@
           <span class="w-5 border-t-2 border-dashed border-blue-600"></span> Min ottimale: 3,9
         </span>
         <span class="inline-flex items-center gap-2">
-          <span id="ref-max-line" class="w-5 border-t-2 border-dashed border-emerald-600"></span>
+          <span class="w-5 border-t-2 border-dashed border-emerald-600"></span>
           <span id="ref-max-label">Max ottimale: 5,5</span>
         </span>
       </div>
@@ -207,11 +210,21 @@
           return [...defaultEntries];
         }
         return JSON.parse(raw);
-      } catch { return []; }
+      } catch {
+        return [];
+      }
     }
 
-    function saveEntries(entries) { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
-    function toMgDl(mmol) { return Math.round(mmol * 18.0182); }
+    function saveEntries(entries) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+      if (typeof window.syncPushGlucose === 'function') {
+        window.syncPushGlucose(entries);
+      }
+    }
+
+    function toMgDl(mmol) {
+      return Math.round(mmol * 18.0182);
+    }
 
     function classify(mmol, context) {
       const isPost = context === 'Dopo pasto';
@@ -230,6 +243,63 @@
 
     function sortEntriesDesc(entries) {
       return [...entries].sort((a, b) => new Date(`${b.date}T${b.time}`) - new Date(`${a.date}T${a.time}`));
+    }
+
+    const targetLinesPlugin = {
+      id: 'targetLines',
+      afterDatasetsDraw(chart, _args, opts) {
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.y) return;
+
+        const drawLine = (value, color, label) => {
+          const y = scales.y.getPixelForValue(value);
+          if (y < chartArea.top || y > chartArea.bottom) return;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([6, 6]);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = color;
+          ctx.moveTo(chartArea.left, y);
+          ctx.lineTo(chartArea.right, y);
+          ctx.stroke();
+
+          ctx.font = 'bold 12px sans-serif';
+          ctx.fillStyle = color;
+          ctx.textAlign = 'right';
+          ctx.fillText(label, chartArea.right - 6, y - 6);
+          ctx.restore();
+        };
+
+        drawLine(opts.min, '#2563eb', `Min ${String(opts.min).replace('.', ',')}`);
+        drawLine(opts.max, '#059669', `Max ${String(opts.max).replace('.', ',')}`);
+      }
+    };
+
+    function getFilteredForChart(chron) {
+      const mode = document.getElementById('chart-filter')?.value || 'all';
+      if (mode === 'postmeal') {
+        return {
+          items: chron.filter(e => e.context === 'Dopo pasto'),
+          min: 3.9,
+          max: 7.8,
+          maxText: 'Max ottimale: 7,8 (dopo pasto)'
+        };
+      }
+      if (mode === 'fasting') {
+        return {
+          items: chron.filter(e => e.context !== 'Dopo pasto'),
+          min: 3.9,
+          max: 5.5,
+          maxText: 'Max ottimale: 5,5 (digiuno/pre)'
+        };
+      }
+      return {
+        items: chron,
+        min: 3.9,
+        max: 5.5,
+        maxText: 'Max ottimale: 5,5'
+      };
     }
 
     function render() {
@@ -280,19 +350,29 @@
     function renderChart(chron) {
       const ctx = document.getElementById('glucoseChart').getContext('2d');
       if (chartInstance) chartInstance.destroy();
+
+      const { items, min, max, maxText } = getFilteredForChart(chron);
+      const labelEl = document.getElementById('ref-max-label');
+      if (labelEl) labelEl.textContent = maxText;
+
+      const values = items.map(e => e.mmol);
+      const minY = Math.min(3.0, ...(values.length ? values : [3.9])) - 0.3;
+      const maxY = Math.max(max + 1.0, ...(values.length ? values : [max])) + 0.5;
+
       chartInstance = new Chart(ctx, {
         type: 'line',
+        plugins: [targetLinesPlugin],
         data: {
-          labels: chron.map(e => `${e.date.slice(5).split('-').reverse().join('/')} ${e.time}`),
+          labels: items.map(e => `${e.date.slice(5).split('-').reverse().join('/')} ${e.time}`),
           datasets: [{
-            data: chron.map(e => e.mmol),
+            data: values,
             borderColor: '#0f766e',
             backgroundColor: 'rgba(15, 118, 110, 0.12)',
             borderWidth: 3,
             tension: 0.25,
             fill: true,
             pointRadius: 7,
-            pointBackgroundColor: chron.map(e => classify(e.mmol, e.context).color),
+            pointBackgroundColor: items.map(e => classify(e.mmol, e.context).color),
             pointBorderColor: '#fff',
             pointBorderWidth: 2
           }]
@@ -300,9 +380,12 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
+          plugins: {
+            legend: { display: false },
+            targetLines: { min, max }
+          },
           scales: {
-            y: { suggestedMin: 3, suggestedMax: 10, ticks: { font: { size: 14 } } },
+            y: { min: Number(minY.toFixed(1)), max: Number(maxY.toFixed(1)), ticks: { font: { size: 14 } } },
             x: { ticks: { font: { size: 13 } } }
           }
         }
@@ -402,6 +485,50 @@
     }
 
     render();
+  </script>
+
+  <!-- Sincronizzazione Firebase -->
+  <script type="module">
+    import { watchAuth, pushModule, subscribeModule } from './js/sync.js';
+
+    const statusEl = document.getElementById('sync-status');
+    const countSubEl = document.getElementById('kpi-count-sub');
+    let unsub = null;
+    let isLoggedIn = false;
+
+    window.syncPushGlucose = (entries) => {
+      if (!isLoggedIn) return;
+      pushModule('glucose', entries).catch(err => {
+        console.error('Errore sync glucosio:', err);
+        if (statusEl) statusEl.textContent = 'Errore sincronizzazione cloud';
+      });
+    };
+
+    watchAuth((user) => {
+      unsub?.();
+      if (user) {
+        isLoggedIn = true;
+        if (statusEl) statusEl.textContent = `Sincronizzato (${user.email})`;
+        if (countSubEl) countSubEl.textContent = 'Cloud + browser';
+
+        unsub = subscribeModule('glucose', (cloudData) => {
+          if (Array.isArray(cloudData)) {
+            localStorage.setItem('glucoTrackData', JSON.stringify(cloudData));
+            render();
+          } else {
+            // Se il cloud è ancora vuoto, migra i dati locali esistenti
+            const localData = JSON.parse(localStorage.getItem('glucoTrackData') || '[]');
+            if (Array.isArray(localData) && localData.length > 0) {
+              pushModule('glucose', localData).catch(() => {});
+            }
+          }
+        });
+      } else {
+        isLoggedIn = false;
+        if (statusEl) statusEl.textContent = 'Modalità locale (accedi da Home per il cloud)';
+        if (countSubEl) countSubEl.textContent = 'In questo browser';
+      }
+    });
   </script>
 </body>
 </html>
