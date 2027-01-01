@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attività Fisica — La Mia Salute</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html { font-size: 18px; }
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-4">
+        <a href="index.html" class="text-base font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl transition">
+          ← Home
+        </a>
+        <div>
+          <h1 class="text-2xl font-bold leading-tight">Attività fisica · Camminata</h1>
+          <div id="sync-status" class="text-xs font-medium text-slate-500">Modalità locale</div>
+        </div>
+      </div>
+      <button onclick="openModal()" class="text-base font-semibold text-white bg-blue-600 hover:bg-blue-700 px-5 py-2 rounded-xl transition">
+        + Nuova camminata
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-5 py-7 flex-1 w-full space-y-6">
+
+    <!-- KPI Passi: Oggi / Media 7gg / Media 30gg -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <div class="text-sm font-medium text-slate-600">Passi oggi</div>
+        <div id="kpi-today-steps" class="num text-3xl font-bold mt-1">0</div>
+        <div id="kpi-today-km" class="text-sm text-slate-600 mt-1">0,00 km</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <div class="text-sm font-medium text-slate-600">Media settimanale (7 gg)</div>
+        <div id="kpi-week-avg" class="num text-3xl font-bold mt-1">0</div>
+        <div class="text-sm text-slate-600 mt-1">passi / giorno</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <div class="text-sm font-medium text-slate-600">Media mensile (30 gg)</div>
+        <div id="kpi-month-avg" class="num text-3xl font-bold mt-1">0</div>
+        <div class="text-sm text-slate-600 mt-1">passi / giorno</div>
+      </div>
+    </section>
+
+    <!-- Storico camminate -->
+    <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-lg font-bold">Storico camminate (Xiaomi)</h2>
+        <span id="kpi-count" class="text-sm text-slate-600 num">0 sessioni</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-base">
+          <thead class="bg-slate-100 text-sm text-slate-700 border-b border-slate-200">
+            <tr>
+              <th class="px-5 py-3.5 font-bold">Inizio</th>
+              <th class="px-5 py-3.5 font-bold">Passi &amp; Distanza</th>
+              <th class="px-5 py-3.5 font-bold">Tempo &amp; Passo</th>
+              <th class="px-5 py-3.5 font-bold">Kcal &amp; FC</th>
+              <th class="px-5 py-3.5 font-bold text-right">Azioni</th>
+            </tr>
+          </thead>
+          <tbody id="walks-table" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modale inserimento / modifica -->
+  <div id="modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
+        <h3 id="modal-title" class="text-xl font-bold">Nuova camminata</h3>
+        <button onclick="closeModal()" class="text-slate-500 hover:text-slate-900 text-2xl leading-none px-2">×</button>
+      </div>
+
+      <form id="walk-form" class="p-6 space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">Data inizio</label>
+            <input type="date" id="input-date" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base num" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">Ora inizio</label>
+            <input type="time" id="input-time" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base num" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">Passi</label>
+            <input type="number" id="input-steps" min="0" required placeholder="7738" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base num" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">Distanza (km)</label>
+            <input type="text" inputmode="decimal" id="input-km" required placeholder="6,67" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base num" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">Tempo (h)</label>
+            <input type="number" id="input-h" min="0" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">Minuti (')</label>
+            <input type="number" id="input-m" min="0" max="59" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">Secondi ('')</label>
+            <input type="number" id="input-s" min="0" max="59" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">Kcal attive</label>
+            <input type="number" id="input-kcal" min="0" placeholder="557" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">Passo medio</label>
+            <input type="text" id="input-pace" placeholder="11'37''" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">FC media (BPM)</label>
+            <input type="number" id="input-hr" min="0" max="240" placeholder="107" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base num" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" onclick="closeModal()" class="px-5 py-2.5 text-base font-semibold text-slate-700 hover:bg-slate-100 rounded-xl">Annulla</button>
+          <button id="submit-btn" type="submit" class="px-6 py-2.5 text-base font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'activityTrackData';
+    let editingId = null;
+
+    const sampleWalks = [{
+      id: 'walk-sample-1',
+      date: '2017-01-01',
+      time: '11:26',
+      steps: 7738,
+      km: 6.67,
+      durationSec: 1 * 3600 + 17 * 60 + 30,
+      kcal: 557,
+      pace: "11'37''",
+      hr: 107
+    }];
+
+    function loadWalks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleWalks));
+          return [...sampleWalks];
+        }
+        return JSON.parse(raw);
+      } catch {
+        return [];
+      }
+    }
+
+    function saveWalks(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      if (typeof window.syncPushActivity === 'function') {
+        window.syncPushActivity(list);
+      }
+    }
+
+    function formatDuration(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${h} h ${pad(m)}' ${pad(rem)}''` : `${m}' ${pad(rem)}''`;
+    }
+
+    function splitDuration(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      return {
+        h: Math.floor(s / 3600),
+        m: Math.floor((s % 3600) / 60),
+        s: s % 60
+      };
+    }
+
+    function toIsoDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function computeStepStats(walks) {
+      const now = new Date();
+      const todayIso = toIsoDate(now);
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const dayMs = 24 * 60 * 60 * 1000;
+
+      const byDay = new Map();
+      let todaySteps = 0;
+      let todayKm = 0;
+
+      for (const w of walks) {
+        const steps = Number(w.steps) || 0;
+        const km = Number(w.km) || 0;
+        byDay.set(w.date, (byDay.get(w.date) || 0) + steps);
+        if (w.date === todayIso) {
+          todaySteps += steps;
+          todayKm += km;
+        }
+      }
+
+      const sumRange = (days) => {
+        let total = 0;
+        for (let i = 0; i < days; i++) {
+          const iso = toIsoDate(new Date(todayStart - i * dayMs));
+          total += byDay.get(iso) || 0;
+        }
+        return Math.round(total / days);
+      };
+
+      return {
+        todaySteps,
+        todayKm,
+        weekAvg: sumRange(7),
+        monthAvg: sumRange(30)
+      };
+    }
+
+    function render() {
+      const walks = [...loadWalks()].sort((a, b) => new Date(`${b.date}T${b.time || '00:00'}`) - new Date(`${a.date}T${a.time || '00:00'}`));
+      const stats = computeStepStats(walks);
+
+      document.getElementById('kpi-today-steps').textContent = stats.todaySteps.toLocaleString('it-IT');
+      document.getElementById('kpi-today-km').textContent = `${stats.todayKm.toFixed(2).replace('.', ',')} km`;
+      document.getElementById('kpi-week-avg').textContent = stats.weekAvg.toLocaleString('it-IT');
+      document.getElementById('kpi-month-avg').textContent = stats.monthAvg.toLocaleString('it-IT');
+      document.getElementById('kpi-count').textContent = `${walks.length} sessioni`;
+
+      const tbody = document.getElementById('walks-table');
+      tbody.innerHTML = '';
+
+      if (!walks.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-5 py-8 text-center text-slate-500">Nessuna camminata registrata.</td></tr>`;
+        return;
+      }
+
+      walks.forEach(w => {
+        const dt = w.date ? w.date.split('-').reverse().join('/') : '';
+        const kmText = `${Number(w.km || 0).toFixed(2).replace('.', ',')} km`;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="px-5 py-4 num whitespace-nowrap"><strong>${dt}</strong> · ${w.time || ''}</td>
+          <td class="px-5 py-4 num whitespace-nowrap"><strong>${Number(w.steps || 0).toLocaleString('it-IT')}</strong> passi<div class="text-sm text-slate-600">${kmText}</div></td>
+          <td class="px-5 py-4 num whitespace-nowrap">${formatDuration(w.durationSec)}<div class="text-sm text-slate-600">Passo ${w.pace || '—'}</div></td>
+          <td class="px-5 py-4 num whitespace-nowrap">${w.kcal ? `${w.kcal} kcal` : '—'}<div class="text-sm text-slate-600">${w.hr ? `${w.hr} BPM` : '—'}</div></td>
+          <td class="px-5 py-4 text-right whitespace-nowrap space-x-2">
+            <button onclick="editWalk('${w.id}')" class="text-blue-700 hover:underline font-semibold px-2 py-1">Modifica</button>
+            <button onclick="deleteWalk('${w.id}')" class="text-slate-500 hover:text-red-700 font-semibold px-2 py-1">Elimina</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openModal() {
+      editingId = null;
+      document.getElementById('modal-title').textContent = 'Nuova camminata';
+      document.getElementById('submit-btn').textContent = 'Salva';
+      const now = new Date();
+      document.getElementById('input-date').value = toIsoDate(now);
+      document.getElementById('input-time').value = now.toTimeString().slice(0, 5);
+      document.getElementById('input-steps').value = '';
+      document.getElementById('input-km').value = '';
+      document.getElementById('input-h').value = 0;
+      document.getElementById('input-m').value = 0;
+      document.getElementById('input-s').value = 0;
+      document.getElementById('input-kcal').value = '';
+      document.getElementById('input-pace').value = '';
+      document.getElementById('input-hr').value = '';
+      document.getElementById('modal').classList.remove('hidden');
+      document.getElementById('modal').classList.add('flex');
+    }
+
+    function editWalk(id) {
+      const w = loadWalks().find(x => x.id === id);
+      if (!w) return;
+      editingId = id;
+      document.getElementById('modal-title').textContent = 'Modifica camminata';
+      document.getElementById('submit-btn').textContent = 'Aggiorna';
+      document.getElementById('input-date').value = w.date;
+      document.getElementById('input-time').value = w.time || '00:00';
+      document.getElementById('input-steps').value = w.steps ?? '';
+      document.getElementById('input-km').value = w.km !== undefined ? String(w.km).replace('.', ',') : '';
+      const parts = splitDuration(w.durationSec);
+      document.getElementById('input-h').value = parts.h;
+      document.getElementById('input-m').value = parts.m;
+      document.getElementById('input-s').value = parts.s;
+      document.getElementById('input-kcal').value = w.kcal ?? '';
+      document.getElementById('input-pace').value = w.pace ?? '';
+      document.getElementById('input-hr').value = w.hr ?? '';
+      document.getElementById('modal').classList.remove('hidden');
+      document.getElementById('modal').classList.add('flex');
+    }
+
+    function closeModal() {
+      editingId = null;
+      document.getElementById('modal').classList.add('hidden');
+      document.getElementById('modal').classList.remove('flex');
+    }
+
+    document.getElementById('walk-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const h = Number(document.getElementById('input-h').value) || 0;
+      const m = Number(document.getElementById('input-m').value) || 0;
+      const s = Number(document.getElementById('input-s').value) || 0;
+      const km = parseFloat(document.getElementById('input-km').value.replace(',', '.')) || 0;
+
+      const payload = {
+        date: document.getElementById('input-date').value,
+        time: document.getElementById('input-time').value,
+        steps: Number(document.getElementById('input-steps').value) || 0,
+        km,
+        durationSec: h * 3600 + m * 60 + s,
+        kcal: Number(document.getElementById('input-kcal').value) || 0,
+        pace: document.getElementById('input-pace').value.trim(),
+        hr: Number(document.getElementById('input-hr').value) || 0
+      };
+
+      const walks = loadWalks();
+      if (editingId) {
+        const idx = walks.findIndex(x => x.id === editingId);
+        if (idx >= 0) walks[idx] = { ...walks[idx], ...payload };
+      } else {
+        walks.push({ id: 'walk-' + Date.now(), ...payload });
+      }
+      saveWalks(walks);
+      closeModal();
+      render();
+    });
+
+    function deleteWalk(id) {
+      if (!confirm('Eliminare questa camminata?')) return;
+      saveWalks(loadWalks().filter(x => x.id !== id));
+      render();
+    }
+
+    render();
+  </script>
+
+  <script type="module">
+    import { watchAuth, pushModule, subscribeModule } from './js/sync.js';
+
+    const statusEl = document.getElementById('sync-status');
+    let unsub = null;
+    let isLoggedIn = false;
+
+    window.syncPushActivity = (list) => {
+      if (!isLoggedIn) return;
+      pushModule('activity', list).catch(err => console.error('Errore sync attività:', err));
+    };
+
+    watchAuth((user) => {
+      unsub?.();
+      if (user) {
+        isLoggedIn = true;
+        if (statusEl) statusEl.textContent = `Sincronizzato (${user.email})`;
+        unsub = subscribeModule('activity', (cloudData) => {
+          if (Array.isArray(cloudData)) {
+            localStorage.setItem('activityTrackData', JSON.stringify(cloudData));
+            render();
+          } else {
+            const localData = JSON.parse(localStorage.getItem('activityTrackData') || '[]');
+            if (Array.isArray(localData) && localData.length > 0) {
+              pushModule('activity', localData).catch(() => {});
+            }
+          }
+        });
+      } else {
+        isLoggedIn = false;
+        if (statusEl) statusEl.textContent = 'Modalità locale (accedi da Home per il cloud)';
+      }
+    });
+  </script>
+</body>
+</html>
