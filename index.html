@@ -137,6 +137,10 @@
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
     });
 
+    function toIsoDate(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
     function renderGlucosePreview(arr) {
       const el = document.getElementById('glucose-preview');
       if (!el || !Array.isArray(arr) || arr.length === 0) return;
@@ -161,6 +165,38 @@
       el.innerHTML = `Ultimo pasto: <strong class="text-slate-900">${label}</strong> (${latest.type}) · ${dt} ${latest.time || ''}`;
     }
 
+    function renderActivityPreview(arr) {
+      if (!Array.isArray(arr)) return;
+      const now = new Date();
+      const todayIso = toIsoDate(now);
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const dayMs = 24 * 60 * 60 * 1000;
+
+      const byDay = new Map();
+      let todaySteps = 0;
+      for (const w of arr) {
+        const s = Number(w.steps) || 0;
+        byDay.set(w.date, (byDay.get(w.date) || 0) + s);
+        if (w.date === todayIso) todaySteps += s;
+      }
+
+      const avg = (days) => {
+        let sum = 0;
+        for (let i = 0; i < days; i++) {
+          sum += byDay.get(toIsoDate(new Date(todayStart - i * dayMs))) || 0;
+        }
+        return Math.round(sum / days);
+      };
+
+      const elToday = document.getElementById('home-steps-today');
+      const elWeek = document.getElementById('home-steps-week');
+      const elMonth = document.getElementById('home-steps-month');
+      if (elToday) elToday.textContent = todaySteps.toLocaleString('it-IT');
+      if (elWeek) elWeek.textContent = avg(7).toLocaleString('it-IT');
+      if (elMonth) elMonth.textContent = avg(30).toLocaleString('it-IT');
+    }
+
+    // Cache locale immediata all'apertura
     try {
       renderGlucosePreview(JSON.parse(localStorage.getItem('glucoTrackData') || '[]'));
     } catch (_) {}
@@ -168,18 +204,25 @@
     try {
       renderMealsPreview(JSON.parse(localStorage.getItem('mealsTrackData') || '[]'));
     } catch (_) {}
+
+    try {
+      renderActivityPreview(JSON.parse(localStorage.getItem('activityTrackData') || '[]'));
+    } catch (_) {}
   </script>
 
   <script type="module">
-    import { watchAuth, loginWithGoogle, logout, subscribeModule } from './js/sync.js';
+    import { watchAuth, loginWithGoogle, logout, subscribeModule, pushModule } from './js/sync.js';
 
     const googleBtn = document.getElementById('btn-google-login');
     const logoutBtn = document.getElementById('btn-logout');
     const statusEl = document.getElementById('auth-status');
     let unsubGlucose = null;
     let unsubMeals = null;
+    let unsubFoods = null;
+    let unsubActivity = null;
 
     googleBtn.addEventListener('click', async () => {
+      statusEl.textContent = 'Apertura accesso Google...';
       try {
         await loginWithGoogle();
       } catch (err) {
@@ -189,28 +232,39 @@
 
     logoutBtn.addEventListener('click', () => logout());
 
+    function syncModuleWithMigration(moduleName, storageKey, onRender) {
+      return subscribeModule(moduleName, (data) => {
+        if (Array.isArray(data)) {
+          localStorage.setItem(storageKey, JSON.stringify(data));
+          onRender(data);
+        } else {
+          // Se il ramo cloud è ancora vuoto, migra eventuali dati già presenti sul dispositivo
+          try {
+            const localData = JSON.parse(localStorage.getItem(storageKey) || '[]');
+            if (Array.isArray(localData) && localData.length > 0) {
+              pushModule(moduleName, localData).catch(() => {});
+              onRender(localData);
+            }
+          } catch (_) {}
+        }
+      });
+    }
+
     watchAuth((user) => {
       unsubGlucose?.();
       unsubMeals?.();
+      unsubFoods?.();
+      unsubActivity?.();
 
       if (user) {
-        statusEl.textContent = `Connesso con Google (${user.email}) — sincronizzazione attiva.`;
+        statusEl.textContent = `Connesso con Google (${user.email}) — sincronizzazione attiva su tutti i dispositivi.`;
         googleBtn.classList.add('hidden');
         logoutBtn.classList.remove('hidden');
 
-        unsubGlucose = subscribeModule('glucose', (data) => {
-          if (Array.isArray(data)) {
-            localStorage.setItem('glucoTrackData', JSON.stringify(data));
-            renderGlucosePreview(data);
-          }
-        });
-
-        unsubMeals = subscribeModule('meals', (data) => {
-          if (Array.isArray(data)) {
-            localStorage.setItem('mealsTrackData', JSON.stringify(data));
-            renderMealsPreview(data);
-          }
-        });
+        unsubGlucose = syncModuleWithMigration('glucose', 'glucoTrackData', renderGlucosePreview);
+        unsubMeals = syncModuleWithMigration('meals', 'mealsTrackData', renderMealsPreview);
+        unsubFoods = syncModuleWithMigration('savedFoods', 'mealsSavedFoods', () => {});
+        unsubActivity = syncModuleWithMigration('activity', 'activityTrackData', renderActivityPreview);
       } else {
         statusEl.textContent = 'Modalità locale (accedi con Google per sincronizzare tra dispositivi).';
         googleBtn.classList.remove('hidden');
